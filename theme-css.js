@@ -193,9 +193,8 @@ function sanitizeArtwork(artwork) {
   if (artwork === null || artwork === undefined) {
     return null;
   }
-  if (typeof artwork === "object" && !Array.isArray(artwork) && "image" in artwork) {
-    const image = artwork.image;
-    if (typeof artwork.pawNumbers !== "boolean" || typeof image !== "string"
+  const sanitizeImage = (image) => {
+    if (typeof image !== "string"
       || image.length > 1000000 || image.length < 8 || image.length % 4 !== 0
       || !/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(image)) {
       throw new Error("The generated image has an invalid format or size.");
@@ -209,7 +208,19 @@ function sanitizeArtwork(artwork) {
     if (bytes.charCodeAt(bytes.length - 2) !== 0xff || bytes.charCodeAt(bytes.length - 1) !== 0xd9) {
       throw new Error("The generated image is not a complete JPEG.");
     }
-    return { image, pawNumbers: artwork.pawNumbers };
+    return image;
+  };
+  if (typeof artwork === "object" && !Array.isArray(artwork) && "images" in artwork) {
+    if (typeof artwork.pawNumbers !== "boolean" || !Array.isArray(artwork.images) || artwork.images.length !== 3) {
+      throw new Error("The generated image collection has an invalid format.");
+    }
+    return { images: artwork.images.map(sanitizeImage), pawNumbers: artwork.pawNumbers };
+  }
+  if (typeof artwork === "object" && !Array.isArray(artwork) && "image" in artwork) {
+    if (typeof artwork.pawNumbers !== "boolean") {
+      throw new Error("The generated image has an invalid format.");
+    }
+    return { image: sanitizeImage(artwork.image), pawNumbers: artwork.pawNumbers };
   }
   if (typeof artwork !== "object" || Array.isArray(artwork)
     || !Array.isArray(artwork.shapes) || artwork.shapes.length < 1 || artwork.shapes.length > 40

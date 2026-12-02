@@ -178,6 +178,47 @@ test("shares images on demand and validates image data", async () => {
   }
 });
 
+test("generates three distinct requested decorations and handles image failures", async (context) => {
+  env.GROQ_API_KEY = "test-key";
+  let generated = { css, imagePrompts: ["Christmas lights", "Wrapped gifts", "Christmas tree"], pawNumbers: false };
+  const prompts = [];
+  env.AI = { run: async (_model, options) => {
+    prompts.push(options.prompt);
+    return { image: imageArtwork.image };
+  } };
+  context.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({
+    choices: [{ message: { content: JSON.stringify(generated) } }]
+  })));
+  const body = { request: "Christmas theme", artworkFormat: "images" };
+  let response = await worker.fetch(request("/generate", "POST", body), env);
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).artwork, { images: Array(3).fill(imageArtwork.image), pawNumbers: false });
+  assert.equal(prompts.length, 3);
+  assert.match(prompts[0], /lights/i);
+  assert.match(prompts[1], /gifts/i);
+  assert.match(prompts[2], /tree/i);
+  generated = { css, imagePrompts: null, pawNumbers: false };
+  response = await worker.fetch(request("/generate", "POST", body), env);
+  assert.equal((await response.json()).artwork, null);
+  assert.equal(prompts.length, 3);
+  generated = { css, imagePrompts: ["one"], pawNumbers: false };
+  assert.equal((await worker.fetch(request("/generate", "POST", body), env)).status, 502);
+  generated = { css, imagePrompts: ["one", "two", "three"], pawNumbers: false };
+  env.AI.run = async () => { throw new Error("unavailable"); };
+  assert.equal((await worker.fetch(request("/generate", "POST", body), env)).status, 502);
+});
+
+test("shares image collections on demand and rejects invalid collections", async () => {
+  const collection = { images: Array(3).fill(imageArtwork.image), pawNumbers: false };
+  assert.equal((await worker.fetch(request("/themes", "POST", { name: "Christmas", css, artwork: collection }), env)).status, 201);
+  const { themes } = await (await worker.fetch(request("/themes"), env)).json();
+  assert.equal(themes[0].artwork, null);
+  assert.deepEqual((await (await worker.fetch(request(`/themes?id=${encodeURIComponent(themes[0].id)}`), env)).json()).theme.artwork, collection);
+  for (const images of [[], [imageArtwork.image], [imageArtwork.image, imageArtwork.image, "bad"]]) {
+    assert.equal((await worker.fetch(request("/themes", "POST", { name: "Bad", css, artwork: { images, pawNumbers: false } }), env)).status, 400);
+  }
+});
+
 test("keeps valid model output when extra rules have unsupported declarations", () => {
   const generated = "body { --text: #fff0dd; } .panel { background: var(--panel); } .module-grid { grid-template-columns: repeat(2,1fr); gap: 12px; }";
   assert.equal(globalThis.PRISMThemeCss.sanitize(generated),
