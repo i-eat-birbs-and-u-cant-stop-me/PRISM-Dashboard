@@ -8,13 +8,14 @@
       name="description"
       content="Personal Routine Interface for Student Management"
     />
-    <link rel="stylesheet" href="style.css?v=20261118-teacher-approval" />
+    <link rel="stylesheet" href="style.css?v=20261202-community-themes" />
     <script>
       window.__PRISM_GOOGLE_CLIENT_ID__ = "170006870019-ckb9b2mvfaqhcvchdj64gd251s02k3bt.apps.googleusercontent.com";
       window.__PRISM_GOOGLE_AUTH_ENABLED__ = true;
       window.__PRISM_LAYOUT_AI_ENDPOINT__ = "https://prism-layout-ai.giladcaldwell11.workers.dev/generate";
       window.__PRISM_TEACHER_API_BASE_URL__ = "https://prism-layout-ai.giladcaldwell11.workers.dev";
     </script>
+    <script src="theme-css.js?v=20261202-community-themes"></script>
   </head>
   <body>
     <div id="auth-screen" class="auth-screen" aria-label="Account setup">
@@ -293,8 +294,25 @@
               <button id="layout-assistant-submit" type="submit" class="primary-button">Generate &amp; apply CSS</button>
             </form>
             <p id="layout-assistant-status" class="layout-assistant-status" role="status" aria-live="polite">
-              Generated CSS is limited to approved dashboard layout and typography rules. The CSS changes this browser only; it does not edit or publish website source.
+              Generated CSS is saved in this browser. You can choose to share it publicly when you are ready.
             </p>
+          </div>
+          <div id="share-theme-block" class="settings-panel-block" hidden>
+            <h3>Share your theme</h3>
+            <p class="layout-assistant-description">The name and styling will be public. Do not include personal information in the name.</p>
+            <form id="share-theme-form" class="layout-assistant-form">
+              <label for="share-theme-name">Public theme name</label>
+              <input id="share-theme-name" type="text" maxlength="40" required />
+              <button id="share-theme-submit" type="submit" class="primary-button">Share with everyone</button>
+            </form>
+            <p id="share-theme-status" class="layout-assistant-status" role="status" aria-live="polite"></p>
+          </div>
+          <div class="settings-panel-block">
+            <h3>Community themes</h3>
+            <p class="layout-assistant-description">Browse and apply styles shared by other users.</p>
+            <button id="refresh-shared-themes" type="button" class="primary-button">Refresh themes</button>
+            <p id="shared-themes-status" class="layout-assistant-status" role="status" aria-live="polite"></p>
+            <ul id="shared-themes-list" class="shared-themes-list"></ul>
           </div>
         </div>
 
@@ -452,6 +470,6 @@
       </section>
     </div>
 
-    <script src="script.js?v=20261118-teacher-approval"></script>
+    <script src="script.js?v=20261202-community-themes"></script>
   </body>
 </html>
