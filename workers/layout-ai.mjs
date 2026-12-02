@@ -12,6 +12,11 @@ Allowed layout properties: width, max-width, min-height, grid-template-columns, 
 For a visual theme, use only these custom properties on body and body[data-theme]: --bg-1, --bg-2, --panel, --panel-alt, --grid-line, --text, --muted, --green, --cyan, --pink, --warning, --shadow-green, --shadow-cyan. Use #RRGGBB for solid colors and rgba(R, G, B, A) only where transparency is useful. Do not emit background, background-color, color, border, box-shadow, list-style, place-items, inherit, or var(). Do not use external images or URLs.
 Use only simple numeric pixel/rem dimensions, safe fractional grid columns, display:grid, columns 1 through 4, grid-column span 1 through 3 or 1 / -1, and standard text alignment values. Use grid-template-columns: repeat(2, minmax(0, 1fr)) for a two-column grid. Do not output rules with no allowed declarations. font-family must be exactly one of: "SFMono-Regular", "Consolas", "Liberation Mono", monospace; Arial, sans-serif; Verdana, sans-serif; "Trebuchet MS", sans-serif; Georgia, serif; "Courier New", monospace. No at-rules, other selectors, URLs, arbitrary variables, comments, or !important. The browser independently validates the returned CSS before applying it.`;
 
+const IMAGE_SYSTEM_PROMPT = SYSTEM_PROMPT.replace(
+  /Return one JSON object only,[\s\S]*?If no illustration is appropriate, return artwork:null\./,
+  `Return one JSON object only: {"css":"...","imagePrompt":null,"pawNumbers":false}. For a theme with a visual subject, set imagePrompt to a concise English description of an attractive polished illustration of that specific subject matching the requested style and colors. For a cat theme, describe an appealing cat illustration; set pawNumbers to true for cats or if paws are requested. For a layout-only or purely abstract color request, set imagePrompt to null and pawNumbers to false. Do not return vector shapes or Markdown.`
+);
+
 function jsonResponse(body, status, origin) {
   const headers = new Headers({
     "Content-Type": "application/json; charset=utf-8",
@@ -43,6 +48,21 @@ async function handleCommunityThemes(request, env, origin) {
 
   if (request.method === "GET") {
     try {
+      const id = new URL(request.url).searchParams.get("id");
+      if (id !== null) {
+        if (!/^theme:\d{13}:[0-9a-f-]{36}$/.test(id)) {
+          return jsonResponse({ error: "Invalid theme ID." }, 400, origin);
+        }
+        const theme = await env.PUBLIC_THEMES.get(id, "json");
+        if (!theme) return jsonResponse({ error: "Theme not found." }, 404, origin);
+        try {
+          if (typeof theme.name !== "string" || !theme.name || theme.name.length > 40) throw new Error("Invalid theme name.");
+          return jsonResponse({ theme: { name: theme.name, css: globalThis.PRISMThemeCss.sanitize(theme.css), artwork: globalThis.PRISMThemeCss.sanitizeArtwork(theme.artwork) } }, 200, origin);
+        } catch (error) {
+          console.error("A stored theme failed validation.", error);
+          return jsonResponse({ error: "The stored theme is invalid." }, 500, origin);
+        }
+      }
       const { keys } = await env.PUBLIC_THEMES.list({ prefix: "theme:", limit: 100 });
       const themes = await Promise.all(keys.map(async ({ name }) => {
         const theme = await env.PUBLIC_THEMES.get(name, "json");
@@ -53,10 +73,12 @@ async function handleCommunityThemes(request, env, origin) {
           if (typeof theme.name !== "string" || theme.name.length > 40) {
             throw new Error("Invalid theme name.");
           }
+          const artwork = globalThis.PRISMThemeCss.sanitizeArtwork(theme.artwork);
           return {
             name: theme.name,
             css: globalThis.PRISMThemeCss.sanitize(theme.css),
-            artwork: globalThis.PRISMThemeCss.sanitizeArtwork(theme.artwork)
+            artwork: artwork?.image ? null : artwork,
+            ...(artwork?.image ? { id: name } : {})
           };
         } catch (error) {
           console.error("A stored theme failed validation.", error);
@@ -73,7 +95,7 @@ async function handleCommunityThemes(request, env, origin) {
   let payload;
   try {
     const body = await request.text();
-    if (body.length > 24000) {
+    if (body.length > 1020000) {
       return jsonResponse({ error: "The theme is too large." }, 413, origin);
     }
     payload = JSON.parse(body);
@@ -402,7 +424,7 @@ export default {
         body: JSON.stringify({
           model: env.GROQ_MODEL || "openai/gpt-oss-120b",
           messages: [
-            { role: "system", content: SYSTEM_PROMPT },
+            { role: "system", content: payload?.artworkFormat === "image" ? IMAGE_SYSTEM_PROMPT : SYSTEM_PROMPT },
             { role: "user", content: layoutRequest }
           ],
           // JSON Object Mode is more reliable for this small free-form CSS payload.
@@ -450,6 +472,28 @@ export default {
 
     if (typeof generated.css !== "string" || generated.css.length > 5000) {
       return jsonResponse({ error: "The AI provider did not return valid layout CSS." }, 502, origin);
+    }
+
+    if (payload?.artworkFormat === "image") {
+      if ((generated.imagePrompt !== null && (typeof generated.imagePrompt !== "string" || !generated.imagePrompt.trim() || generated.imagePrompt.length > 500))
+        || typeof generated.pawNumbers !== "boolean") {
+        return jsonResponse({ error: "The AI returned an invalid image description. Please try again." }, 502, origin);
+      }
+      if (generated.imagePrompt === null) {
+        return jsonResponse({ css: generated.css, artwork: null }, 200, origin);
+      }
+      if (!env.AI) return jsonResponse({ error: "Image generation is not configured." }, 503, origin);
+      try {
+        const result = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", {
+          prompt: `A single high-quality polished digital illustration, focused on the subject, no text, no lettering, no interface or dashboard: ${generated.imagePrompt.trim()}`,
+          steps: 4
+        });
+        const artwork = globalThis.PRISMThemeCss.sanitizeArtwork({ image: result.image, pawNumbers: generated.pawNumbers });
+        return jsonResponse({ css: generated.css, artwork }, 200, origin);
+      } catch (error) {
+        console.error("Image generation failed.", error);
+        return jsonResponse({ error: "Could not generate the theme image. Please try again later." }, 502, origin);
+      }
     }
 
     try {

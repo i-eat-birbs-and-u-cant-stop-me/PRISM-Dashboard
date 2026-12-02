@@ -1016,6 +1016,14 @@ body[data-layout="schedule-focus"] .panel-schedule {
   margin: 0 auto 8px;
 }
 
+.theme-artwork img {
+  display: block;
+  width: min(180px, 55%);
+  height: auto;
+  margin: 0 auto 12px;
+  border-radius: 12px;
+}
+
 .paw-digit {
   position: relative;
   isolation: isolate;

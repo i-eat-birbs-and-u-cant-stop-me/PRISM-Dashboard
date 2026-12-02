@@ -24,9 +24,9 @@ http://localhost:8000/
 
 Homework tasks and due dates drive the priorities and upcoming-deadlines panels. Add or complete tasks in the task matrix to keep those panels current. Manage daily activities from Settings -> Schedule, and edit class notes directly in the Class Notes panel. These items are saved in the current browser's local storage.
 
-Color themes and font choices are independent. Choose a typeface from Settings -> Themes. Settings -> Layout AI includes ready-made layouts and a Groq-powered theme generator. It can draw simple vector illustrations for requested subjects and add paw decorations to readable clock digits; it does not generate photographs or load external images. Generated CSS and artwork are validated and saved only in that browser; they do not modify or publish the website source.
+Color themes and font choices are independent. Choose a typeface from Settings -> Themes. Settings -> Layout AI includes ready-made layouts and a theme generator. Groq creates the styling and image description; Cloudflare Workers AI creates an illustration for themes with a visual subject. Cat themes can add paw decorations to readable clock digits. Generated CSS and artwork are validated and saved only in that browser; they do not modify or publish the website source.
 
-AI color themes replace the dashboard's fixed cyberpunk surfaces with the generated palette, including cards, controls and settings. Select a theme preset or layout preset to remove the AI styling and artwork. The generator is limited to safe dashboard CSS and bounded vector shapes; it cannot add external images or arbitrary code.
+AI color themes replace the dashboard's fixed cyberpunk surfaces with the generated palette, including cards, controls and settings. Select a theme preset or layout preset to remove the AI styling and artwork. Generated JPEG images and legacy vector illustrations are supported; arbitrary image URLs and code are not.
 
 After generating or applying a custom theme, users can give it a public name and share its styling and artwork from Settings -> Layout AI. Shared themes are stored in Cloudflare KV and the gallery shows the 100 most recently shared themes. Do not include personal information in public names. Published names and styles are not moderated; the administrator should monitor the gallery. Cloudflare KV is eventually consistent, so a newly shared theme may take time to appear for everyone.
 
@@ -38,7 +38,7 @@ The static GitHub Pages site must not contain a Groq API key. The optional Cloud
 
 The Worker is deployed at `https://prism-layout-ai.giladcaldwell11.workers.dev`. To activate its Groq integration, open Terminal in this repository and run `npx --yes wrangler@4.151.3 secret put GROQ_API_KEY`. Paste the Groq key only into Wrangler's secure prompt. Do not put it in chat, frontend code, or a committed file. After adding the secret, push the updated site to `main` so GitHub Pages publishes the shared Worker endpoint.
 
-The Worker accepts the configured GitHub Pages origin and local loopback origins. It limits AI and community-theme requests separately to approximately 12 requests per minute per IP. The endpoint is public, so visitors may consume your Groq quota or publish themes; configure provider-side usage limits and monitor usage. Shared CSS is checked using the same allowlist on the Worker and in the browser. Do not publish the API key or put it in frontend code.
+The Worker accepts the configured GitHub Pages origin and local loopback origins. It limits AI and community-theme requests separately to approximately 12 requests per minute per IP. The endpoint is public, so visitors may consume your Groq and Cloudflare Workers AI quotas or publish themes; monitor usage and costs. Workers AI has a daily free allowance, and paid-plan usage beyond it can incur charges. Shared CSS and artwork are checked on the Worker and in the browser. Do not publish the API key or put it in frontend code.
 
 ### Configure teacher permission requests
 

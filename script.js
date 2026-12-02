@@ -1400,18 +1400,25 @@ function renderThemeArtwork(artwork) {
   container.replaceChildren();
   delete document.body.dataset.pawNumbers;
   if (artwork) {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 100 100");
-    svg.setAttribute("aria-hidden", "true");
-    for (const shape of artwork.shapes) {
-      const element = document.createElementNS("http://www.w3.org/2000/svg", shape.type);
-      for (const [name, value] of Object.entries(shape)) {
-        if (name === "type") continue;
-        element.setAttribute(name, name === "points" ? value.map((point) => point.join(",")).join(" ") : String(value));
+    if (artwork.image) {
+      const image = document.createElement("img");
+      image.src = `data:image/jpeg;base64,${artwork.image}`;
+      image.alt = "";
+      container.appendChild(image);
+    } else {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 100 100");
+      svg.setAttribute("aria-hidden", "true");
+      for (const shape of artwork.shapes) {
+        const element = document.createElementNS("http://www.w3.org/2000/svg", shape.type);
+        for (const [name, value] of Object.entries(shape)) {
+          if (name === "type") continue;
+          element.setAttribute(name, name === "points" ? value.map((point) => point.join(",")).join(" ") : String(value));
+        }
+        svg.appendChild(element);
       }
-      svg.appendChild(element);
+      container.appendChild(svg);
     }
-    container.appendChild(svg);
     if (artwork.pawNumbers) document.body.dataset.pawNumbers = "true";
   }
   updateClock();
@@ -1470,7 +1477,7 @@ async function generateAiLayoutCss(request) {
   const response = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ request })
+    body: JSON.stringify({ request, artworkFormat: "image" })
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -1541,13 +1548,26 @@ async function loadSharedThemes() {
       button.className = "layout-preset";
       button.textContent = "Apply";
       button.setAttribute("aria-label", `Apply theme ${theme.name}`);
-      button.addEventListener("click", () => {
+      button.addEventListener("click", async () => {
         try {
-          applyGeneratedLayoutCss(css, artwork);
+          button.disabled = true;
+          if (theme.id) {
+            const url = new URL(getSharedThemesUrl());
+            url.searchParams.set("id", theme.id);
+            const response = await fetch(url);
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || `The theme service returned ${response.status}.`);
+            applyGeneratedLayoutCss(result.theme?.css, result.theme?.artwork);
+          } else {
+            applyGeneratedLayoutCss(css, artwork);
+          }
           document.getElementById("layout-assistant-status").textContent = `Applied “${theme.name}” in this browser.`;
+          status.textContent = `Applied “${theme.name}”.`;
         } catch (error) {
           console.error("Could not apply community theme.", error);
           status.textContent = `Could not apply the theme: ${error.message}`;
+        } finally {
+          button.disabled = false;
         }
       });
       item.append(name, button);

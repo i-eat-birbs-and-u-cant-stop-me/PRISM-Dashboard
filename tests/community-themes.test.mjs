@@ -12,6 +12,7 @@ const artwork = {
   ],
   pawNumbers: true
 };
+const imageArtwork = { image: "/9j/2Q==", pawNumbers: true };
 let store;
 let env;
 
@@ -130,6 +131,51 @@ test("returns generated artwork and rejects unsafe model output", async (context
   response = await worker.fetch(request("/generate", "POST", { request: "cat theme" }), env);
   assert.equal(response.status, 502);
   assert.match((await response.json()).error, /invalid artwork/i);
+});
+
+test("generates image graphics only for illustrated requests", async (context) => {
+  env.GROQ_API_KEY = "test-key";
+  let generated = { css, imagePrompt: "A ginger cat", pawNumbers: true };
+  let calls = 0;
+  env.AI = { run: async (model, options) => {
+    calls++;
+    assert.equal(model, "@cf/black-forest-labs/flux-1-schnell");
+    assert.match(options.prompt, /ginger cat/i);
+    return { image: imageArtwork.image };
+  } };
+  context.mock.method(globalThis, "fetch", async (_url, options) => {
+    const prompt = JSON.parse(options.body).messages[0].content;
+    assert.match(prompt, /imagePrompt/);
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(generated) } }] }));
+  });
+  const body = { request: "cat theme", artworkFormat: "image" };
+  let response = await worker.fetch(request("/generate", "POST", body), env);
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).artwork, imageArtwork);
+  generated = { css, imagePrompt: null, pawNumbers: false };
+  response = await worker.fetch(request("/generate", "POST", body), env);
+  assert.equal((await response.json()).artwork, null);
+  assert.equal(calls, 1);
+  generated = { css, imagePrompt: "A ginger cat", pawNumbers: true };
+  env.AI.run = async () => { throw new Error("unavailable"); };
+  response = await worker.fetch(request("/generate", "POST", body), env);
+  assert.equal(response.status, 502);
+  assert.match((await response.json()).error, /Could not generate the theme image/);
+});
+
+test("shares images on demand and validates image data", async () => {
+  const saved = await worker.fetch(request("/themes", "POST", { name: "Cat graphic", css, artwork: imageArtwork }), env);
+  assert.equal(saved.status, 201);
+  const { themes } = await (await worker.fetch(request("/themes"), env)).json();
+  assert.equal(themes[0].artwork, null);
+  assert.match(themes[0].id, /^theme:/);
+  const detail = await worker.fetch(request(`/themes?id=${encodeURIComponent(themes[0].id)}`), env);
+  assert.deepEqual((await detail.json()).theme.artwork, imageArtwork);
+  assert.equal((await worker.fetch(request("/themes?id=bad"), env)).status, 400);
+  for (const image of ["data:image/svg+xml,<svg/>", "/9j/AAAA", "/9j/" + "A".repeat(1000000)]) {
+    const response = await worker.fetch(request("/themes", "POST", { name: "Bad", css, artwork: { image, pawNumbers: true } }), env);
+    assert.equal(response.status, 400);
+  }
 });
 
 test("keeps valid model output when extra rules have unsupported declarations", () => {

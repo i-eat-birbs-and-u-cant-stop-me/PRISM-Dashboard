@@ -3,6 +3,9 @@ main = "workers/layout-ai.mjs"
 compatibility_date = "2026-10-21"
 workers_dev = true
 
+[ai]
+binding = "AI"
+
 [vars]
 ALLOWED_ORIGIN = "https://i-eat-birbs-and-u-cant-stop-me.github.io"
 GROQ_MODEL = "openai/gpt-oss-120b"

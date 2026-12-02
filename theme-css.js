@@ -193,6 +193,24 @@ function sanitizeArtwork(artwork) {
   if (artwork === null || artwork === undefined) {
     return null;
   }
+  if (typeof artwork === "object" && !Array.isArray(artwork) && "image" in artwork) {
+    const image = artwork.image;
+    if (typeof artwork.pawNumbers !== "boolean" || typeof image !== "string"
+      || image.length > 1000000 || image.length < 8 || image.length % 4 !== 0
+      || !/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(image)) {
+      throw new Error("The generated image has an invalid format or size.");
+    }
+    let bytes;
+    try {
+      bytes = atob(image);
+    } catch (error) {
+      throw new Error("The generated image is not valid base64.");
+    }
+    if (bytes.charCodeAt(bytes.length - 2) !== 0xff || bytes.charCodeAt(bytes.length - 1) !== 0xd9) {
+      throw new Error("The generated image is not a complete JPEG.");
+    }
+    return { image, pawNumbers: artwork.pawNumbers };
+  }
   if (typeof artwork !== "object" || Array.isArray(artwork)
     || !Array.isArray(artwork.shapes) || artwork.shapes.length < 1 || artwork.shapes.length > 40
     || typeof artwork.pawNumbers !== "boolean") {
