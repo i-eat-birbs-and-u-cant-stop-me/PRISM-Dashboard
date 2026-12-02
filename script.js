@@ -1360,6 +1360,7 @@ function applyDashboardLayout(layoutName) {
   const nextLayout = validLayouts.includes(layoutName) ? layoutName : "balanced";
 
   document.body.dataset.layout = nextLayout;
+  delete document.body.dataset.aiColors;
   localStorage.setItem(LAYOUT_KEY, nextLayout);
   localStorage.removeItem(AI_LAYOUT_CSS_KEY);
   document.getElementById("ai-layout-styles")?.remove();
@@ -1382,6 +1383,11 @@ function applyGeneratedLayoutCss(css) {
   localStorage.setItem(AI_LAYOUT_CSS_KEY, safeCss);
   localStorage.setItem(LAYOUT_KEY, "ai");
   document.body.dataset.layout = "ai";
+  if (/--(?:bg-1|bg-2|panel|panel-alt|grid-line|text|muted|green|cyan|pink|warning|shadow-green|shadow-cyan)\s*:/.test(safeCss)) {
+    document.body.dataset.aiColors = "true";
+  } else {
+    delete document.body.dataset.aiColors;
+  }
   const shareBlock = document.getElementById("share-theme-block");
   if (shareBlock) {
     shareBlock.hidden = false;
@@ -1393,7 +1399,15 @@ function applyGeneratedLayoutCss(css) {
     styleElement.id = "ai-layout-styles";
     document.head.appendChild(styleElement);
   }
-  styleElement.textContent = safeCss;
+  styleElement.textContent = `${safeCss}
+@media (max-width: 900px) {
+  body[data-layout="ai"] .dashboard-grid { grid-template-columns: 1fr; }
+  body[data-layout="ai"] .module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-count: initial; }
+  body[data-layout="ai"] .module-grid .panel { grid-column: auto; }
+}
+@media (max-width: 600px) {
+  body[data-layout="ai"] .module-grid { grid-template-columns: 1fr; }
+}`;
 
   document.querySelectorAll(".layout-preset").forEach((button) => {
     button.classList.remove("active");
@@ -1778,6 +1792,9 @@ function initializeSettingsNavigation() {
 
   document.querySelectorAll(".theme-option").forEach((button) => {
     button.addEventListener("click", () => {
+      if (document.body.dataset.layout === "ai") {
+        applyDashboardLayout("balanced");
+      }
       applyTheme(button.dataset.theme);
     });
   });
