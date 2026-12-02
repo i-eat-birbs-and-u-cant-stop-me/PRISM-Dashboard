@@ -219,6 +219,31 @@ test("shares image collections on demand and rejects invalid collections", async
   }
 });
 
+test("generates and shares validated animation choices", async (context) => {
+  env.GROQ_API_KEY = "test-key";
+  let generated = {
+    css, imagePrompts: ["lights", "presents", "tree"],
+    pawNumbers: false, animations: ["twinkle", "none", "sway"]
+  };
+  env.AI = { run: async () => ({ image: imageArtwork.image }) };
+  context.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({
+    choices: [{ message: { content: JSON.stringify(generated) } }]
+  })));
+  const body = { request: "Christmas with twinkling lights", artworkFormat: "animated-images" };
+  let response = await worker.fetch(request("/generate", "POST", body), env);
+  assert.equal(response.status, 200);
+  const { artwork: animated } = await response.json();
+  assert.deepEqual(animated.animations, ["twinkle", "none", "sway"]);
+  assert.equal((await worker.fetch(request("/themes", "POST", { name: "Animated", css, artwork: animated }), env)).status, 201);
+  const { themes } = await (await worker.fetch(request("/themes"), env)).json();
+  const detail = await worker.fetch(request(`/themes?id=${encodeURIComponent(themes[0].id)}`), env);
+  assert.deepEqual((await detail.json()).theme.artwork.animations, animated.animations);
+  generated = { ...generated, animations: ["twinkle", "url(evil)", "sway"] };
+  response = await worker.fetch(request("/generate", "POST", body), env);
+  assert.equal(response.status, 502);
+  assert.equal((await worker.fetch(request("/themes", "POST", { name: "Bad", css, artwork: { ...animated, animations: ["float"] } }), env)).status, 400);
+});
+
 test("keeps valid model output when extra rules have unsupported declarations", () => {
   const generated = "body { --text: #fff0dd; } .panel { background: var(--panel); } .module-grid { grid-template-columns: repeat(2,1fr); gap: 12px; }";
   assert.equal(globalThis.PRISMThemeCss.sanitize(generated),

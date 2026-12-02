@@ -214,7 +214,15 @@ function sanitizeArtwork(artwork) {
     if (typeof artwork.pawNumbers !== "boolean" || !Array.isArray(artwork.images) || artwork.images.length !== 3) {
       throw new Error("The generated image collection has an invalid format.");
     }
-    return { images: artwork.images.map(sanitizeImage), pawNumbers: artwork.pawNumbers };
+    if (artwork.animations !== undefined && (!Array.isArray(artwork.animations) || artwork.animations.length !== 3
+      || artwork.animations.some((animation) => !["none", "float", "sway", "twinkle"].includes(animation)))) {
+      throw new Error("The generated image animations are invalid.");
+    }
+    return {
+      images: artwork.images.map(sanitizeImage),
+      pawNumbers: artwork.pawNumbers,
+      ...(artwork.animations !== undefined ? { animations: artwork.animations.slice() } : {})
+    };
   }
   if (typeof artwork === "object" && !Array.isArray(artwork) && "image" in artwork) {
     if (typeof artwork.pawNumbers !== "boolean") {

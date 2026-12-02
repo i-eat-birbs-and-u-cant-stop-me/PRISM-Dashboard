@@ -1032,6 +1032,33 @@ body[data-layout="schedule-focus"] .panel-schedule {
   border-radius: 10px;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .theme-decoration[data-animation="float"] {
+    animation: theme-float 4s ease-in-out infinite;
+  }
+
+  .theme-decoration[data-animation="sway"] {
+    animation: theme-sway 4s ease-in-out infinite;
+  }
+
+  .theme-decoration[data-animation="twinkle"] {
+    animation: theme-twinkle 3s ease-in-out infinite;
+  }
+}
+
+@keyframes theme-float {
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes theme-sway {
+  25% { transform: rotate(3deg); }
+  75% { transform: rotate(-3deg); }
+}
+
+@keyframes theme-twinkle {
+  50% { filter: brightness(1.25); }
+}
+
 .panel-clock {
   display: flex;
   flex-direction: column;
