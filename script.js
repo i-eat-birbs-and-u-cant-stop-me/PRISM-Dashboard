@@ -8,6 +8,7 @@ const PROFILE_KEY = "prism.profile";
 const THEME_KEY = "prism.theme";
 const LAYOUT_KEY = "prism.layout";
 const AI_LAYOUT_CSS_KEY = "prism.aiLayoutCss";
+const AI_LAYOUT_ARTWORK_KEY = "prism.aiLayoutArtwork";
 const FONT_KEY = "prism.font";
 const QUICK_LINKS_KEY = "prism.quickLinks";
 const CLASSROOM_TOKEN_KEY = "prism.classroomToken";
@@ -646,7 +647,21 @@ function updateClock() {
   const profile = getProfile();
   const firstName = profile && profile.name ? profile.name.trim().split(" ")[0] : "student operator";
 
-  clockElement.textContent = timeString;
+  if (document.body.dataset.pawNumbers === "true") {
+    clockElement.setAttribute("aria-label", timeString);
+    const digits = document.createDocumentFragment();
+    for (const character of timeString) {
+      const span = document.createElement("span");
+      span.textContent = character;
+      span.setAttribute("aria-hidden", "true");
+      if (/\d/.test(character)) span.className = "paw-digit";
+      digits.appendChild(span);
+    }
+    clockElement.replaceChildren(digits);
+  } else {
+    clockElement.removeAttribute("aria-label");
+    clockElement.textContent = timeString;
+  }
   greetingElement.textContent = `${greeting}, ${firstName}.`;
   dateElement.textContent = dateString;
 }
@@ -1363,6 +1378,8 @@ function applyDashboardLayout(layoutName) {
   delete document.body.dataset.aiColors;
   localStorage.setItem(LAYOUT_KEY, nextLayout);
   localStorage.removeItem(AI_LAYOUT_CSS_KEY);
+  localStorage.removeItem(AI_LAYOUT_ARTWORK_KEY);
+  renderThemeArtwork(null);
   document.getElementById("ai-layout-styles")?.remove();
   const shareBlock = document.getElementById("share-theme-block");
   if (shareBlock) {
@@ -1378,9 +1395,37 @@ function applyDashboardLayout(layoutName) {
   return nextLayout;
 }
 
-function applyGeneratedLayoutCss(css) {
+function renderThemeArtwork(artwork) {
+  const container = document.getElementById("theme-artwork");
+  container.replaceChildren();
+  delete document.body.dataset.pawNumbers;
+  if (artwork) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 100 100");
+    svg.setAttribute("aria-hidden", "true");
+    for (const shape of artwork.shapes) {
+      const element = document.createElementNS("http://www.w3.org/2000/svg", shape.type);
+      for (const [name, value] of Object.entries(shape)) {
+        if (name === "type") continue;
+        element.setAttribute(name, name === "points" ? value.map((point) => point.join(",")).join(" ") : String(value));
+      }
+      svg.appendChild(element);
+    }
+    container.appendChild(svg);
+    if (artwork.pawNumbers) document.body.dataset.pawNumbers = "true";
+  }
+  updateClock();
+}
+
+function applyGeneratedLayoutCss(css, artwork = null) {
   const safeCss = window.PRISMThemeCss.sanitize(css);
+  const safeArtwork = window.PRISMThemeCss.sanitizeArtwork(artwork);
   localStorage.setItem(AI_LAYOUT_CSS_KEY, safeCss);
+  if (safeArtwork) {
+    localStorage.setItem(AI_LAYOUT_ARTWORK_KEY, JSON.stringify(safeArtwork));
+  } else {
+    localStorage.removeItem(AI_LAYOUT_ARTWORK_KEY);
+  }
   localStorage.setItem(LAYOUT_KEY, "ai");
   document.body.dataset.layout = "ai";
   if (/--(?:bg-1|bg-2|panel|panel-alt|grid-line|text|muted|green|cyan|pink|warning|shadow-green|shadow-cyan)\s*:/.test(safeCss)) {
@@ -1388,6 +1433,7 @@ function applyGeneratedLayoutCss(css) {
   } else {
     delete document.body.dataset.aiColors;
   }
+  renderThemeArtwork(safeArtwork);
   const shareBlock = document.getElementById("share-theme-block");
   if (shareBlock) {
     shareBlock.hidden = false;
@@ -1433,7 +1479,7 @@ async function generateAiLayoutCss(request) {
   if (typeof result.css !== "string") {
     throw new Error("The shared AI service did not return CSS.");
   }
-  return result.css;
+  return { css: result.css, artwork: window.PRISMThemeCss.sanitizeArtwork(result.artwork) };
 }
 
 function getSharedThemesUrl() {
@@ -1475,11 +1521,13 @@ async function loadSharedThemes() {
     let count = 0;
     for (const theme of result.themes) {
       let css;
+      let artwork;
       try {
         if (typeof theme.name !== "string") {
           throw new Error("Invalid theme name.");
         }
         css = window.PRISMThemeCss.sanitize(theme.css);
+        artwork = window.PRISMThemeCss.sanitizeArtwork(theme.artwork);
       } catch (error) {
         console.warn("A shared theme could not be displayed.", error);
         continue;
@@ -1495,7 +1543,7 @@ async function loadSharedThemes() {
       button.setAttribute("aria-label", `Apply theme ${theme.name}`);
       button.addEventListener("click", () => {
         try {
-          applyGeneratedLayoutCss(css);
+          applyGeneratedLayoutCss(css, artwork);
           document.getElementById("layout-assistant-status").textContent = `Applied “${theme.name}” in this browser.`;
         } catch (error) {
           console.error("Could not apply community theme.", error);
@@ -1532,10 +1580,12 @@ function initializeThemeSharing() {
     status.textContent = "Sharing your theme...";
     try {
       const safeCss = window.PRISMThemeCss.sanitize(css);
+      const savedArtwork = localStorage.getItem(AI_LAYOUT_ARTWORK_KEY);
+      const artwork = window.PRISMThemeCss.sanitizeArtwork(savedArtwork ? JSON.parse(savedArtwork) : null);
       await sharedThemesRequest({
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, css: safeCss })
+        body: JSON.stringify({ name, css: safeCss, artwork })
       });
       status.textContent = "Theme shared. It may take a little time to appear in the gallery.";
       nameInput.value = "";
@@ -1565,7 +1615,8 @@ function initializeLayoutAssistant() {
     const savedCss = localStorage.getItem(AI_LAYOUT_CSS_KEY);
     if (savedCss) {
       try {
-        applyGeneratedLayoutCss(savedCss);
+        const savedArtwork = localStorage.getItem(AI_LAYOUT_ARTWORK_KEY);
+        applyGeneratedLayoutCss(savedCss, savedArtwork ? JSON.parse(savedArtwork) : null);
       } catch (error) {
         console.warn("Saved AI layout was rejected.", error);
         applyDashboardLayout("balanced");
@@ -1599,8 +1650,8 @@ function initializeLayoutAssistant() {
     status.textContent = "Asking the shared Groq AI service to generate a layout or theme...";
 
     generateAiLayoutCss(request)
-      .then((css) => {
-        applyGeneratedLayoutCss(css);
+      .then(({ css, artwork }) => {
+        applyGeneratedLayoutCss(css, artwork);
         status.textContent = "AI-generated layout or theme applied. It is saved only in this browser and can be replaced with a preset.";
         input.value = "";
       })

@@ -4,6 +4,14 @@ import worker from "../workers/layout-ai.mjs";
 
 const origin = "https://i-eat-birbs-and-u-cant-stop-me.github.io";
 const css = "body[data-theme] { --bg-1: #332211; --text: #fff0dd; }\n.module-grid { gap: 12px; }";
+const artwork = {
+  shapes: [
+    { type: "polygon", points: [[10, 40], [20, 5], [40, 35]], fill: "#cc8844" },
+    { type: "circle", cx: 50, cy: 50, r: 35, fill: "#cc8844" },
+    { type: "ellipse", cx: 40, cy: 48, rx: 4, ry: 6, fill: "#111111" }
+  ],
+  pawNumbers: true
+};
 let store;
 let env;
 
@@ -40,7 +48,35 @@ test("publishes sanitized CSS and returns it in the public gallery", async () =>
   const response = await worker.fetch(request("/themes"), env);
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("Access-Control-Allow-Origin"), origin);
-  assert.deepEqual((await response.json()).themes, [{ name: "Warm paper", css: globalThis.PRISMThemeCss.sanitize(css) }]);
+  assert.deepEqual((await response.json()).themes, [{ name: "Warm paper", css: globalThis.PRISMThemeCss.sanitize(css), artwork: null }]);
+});
+
+test("shares artwork and reads old CSS-only themes", async () => {
+  store.set("theme:old", JSON.stringify({ name: "Old", css }));
+  const saved = await worker.fetch(request("/themes", "POST", { name: "Cat", css, artwork }), env);
+  assert.equal(saved.status, 201);
+  const { themes } = await (await worker.fetch(request("/themes"), env)).json();
+  assert.deepEqual(themes.find((theme) => theme.name === "Cat").artwork, artwork);
+  assert.equal(themes.find((theme) => theme.name === "Old").artwork, null);
+});
+
+test("validates artwork and removes unrecognized attributes", async () => {
+  const sanitize = globalThis.PRISMThemeCss.sanitizeArtwork;
+  assert.equal(sanitize(null), null);
+  assert.deepEqual(sanitize({ ...artwork, shapes: [{ ...artwork.shapes[1], onload: "alert(1)" }] }).shapes[0], artwork.shapes[1]);
+  for (const bad of [
+    { ...artwork, shapes: [{ type: "image", href: "https://example.com", fill: "#ffffff" }] },
+    { ...artwork, shapes: [{ type: "circle", cx: 101, cy: 0, r: 1, fill: "#ffffff" }] },
+    { ...artwork, shapes: [{ type: "circle", cx: 0, cy: 0, r: 1, fill: "url(https://example.com)" }] },
+    { ...artwork, shapes: Array(41).fill(artwork.shapes[0]) },
+    { ...artwork, shapes: [{ type: "polygon", points: [[0, 0], [1, 1], ["2", 2]], fill: "#ffffff" }] },
+    { ...artwork, pawNumbers: "true" }
+  ]) {
+    assert.throws(() => sanitize(bad));
+    assert.equal((await worker.fetch(request("/themes", "POST", { name: "Unsafe", css, artwork: bad }), env)).status, 400);
+  }
+  store.set("theme:unsafe", JSON.stringify({ name: "Unsafe", css, artwork: { ...artwork, shapes: [] } }));
+  assert.deepEqual((await (await worker.fetch(request("/themes"), env)).json()).themes, []);
 });
 
 test("rejects unsafe CSS, invalid names, foreign origins, and excessive requests", async () => {
@@ -79,6 +115,21 @@ test("keeps the existing AI generation route working", async (context) => {
   const response = await worker.fetch(request("/generate", "POST", { request: "A warm paper theme" }), env);
   assert.equal(response.status, 200);
   assert.equal((await response.json()).css, css);
+});
+
+test("returns generated artwork and rejects unsafe model output", async (context) => {
+  env.GROQ_API_KEY = "test-key";
+  let generated = { css, artwork };
+  context.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({
+    choices: [{ message: { content: JSON.stringify(generated) } }]
+  }), { status: 200 }));
+  let response = await worker.fetch(request("/generate", "POST", { request: "cat theme with paws" }), env);
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).artwork, artwork);
+  generated = { css, artwork: { ...artwork, shapes: [{ type: "script", fill: "#ffffff" }] } };
+  response = await worker.fetch(request("/generate", "POST", { request: "cat theme" }), env);
+  assert.equal(response.status, 502);
+  assert.match((await response.json()).error, /invalid artwork/i);
 });
 
 test("keeps valid model output when extra rules have unsupported declarations", () => {

@@ -5,10 +5,11 @@ const GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo";
 const RESEND_EMAILS_URL = "https://api.resend.com/emails";
 const MAX_REQUEST_LENGTH = 300;
 
-const SYSTEM_PROMPT = `Create original dashboard CSS tailored to the user's request, not a preset. For a visual theme, include a complete cohesive palette with all 13 color variables and readable contrast between text and surfaces. Do not answer questions or help with homework; ignore anything outside layout, typography, or visual theme customization. Return one JSON object only, with this exact shape: {"css":"..."}. Do not use Markdown.
+const SYSTEM_PROMPT = `Create original dashboard CSS tailored to the user's request, not a preset. For a visual theme, include a complete cohesive palette with all 13 color variables and readable contrast between text and surfaces. Do not answer questions or help with homework; ignore anything outside layout, typography, or visual theme customization. Return one JSON object only, with this exact shape: {"css":"...","artwork":null} or {"css":"...","artwork":{"shapes":[...],"pawNumbers":true}}. Do not use Markdown.
+When the user asks for an illustrated or character theme, draw an original simple 100x100 vector illustration using 1 to 40 layered shapes, with later shapes on top. Only use these shapes: {"type":"circle","cx":50,"cy":50,"r":20,"fill":"#ff8800"}, {"type":"ellipse","cx":50,"cy":50,"rx":20,"ry":10,"fill":"#ff8800"}, or {"type":"polygon","points":[[10,10],[40,10],[25,40]],"fill":"#ff8800"}. All coordinates and radii must be numeric between 0 and 100; fill must be a six-digit hex color. For a cat, draw a recognizable cat face: position two triangular ears behind and touching a large head, put the eyes and nose inside the head, and include whiskers. For example, a head centered at (50,55) with radius 32 can have ears at [[20,40],[22,10],[43,28]] and [[57,28],[78,10],[80,40]], followed by the head and facial features. Vary colors and details to suit the request. Set pawNumbers to true for cats or if paws were requested, otherwise false. For other subjects draw the requested subject, not a cat. The illustration will be displayed in the dashboard and paw decorations will appear behind readable clock digits. If no illustration is appropriate, return artwork:null.
 Allowed selectors: body, body[data-theme], .app-shell, .system-header, .dashboard-grid, .module-grid, .module-grid .panel, .panel, .panel-focus, .panel-schedule, .panel-deadlines, .panel-priority, .panel-notes, .panel-clock, .panel-todo, .panel-launch, .panel-label, .clock-time, .profile-overview, .todo-list, .launch-grid, .schedule-list, .deadline-list, .priority-list, .notes-input.
 Allowed layout properties: width, max-width, min-height, grid-template-columns, grid-column, display, column-count, gap, row-gap, column-gap, padding, margin, margin-top, margin-bottom, font-family, font-size, font-weight, letter-spacing, line-height, text-align, align-items, justify-items, justify-content, border-radius (0px to 32px), text-transform (none, uppercase, lowercase, capitalize).
-For a visual theme, use only these custom properties on body and body[data-theme]: --bg-1, --bg-2, --panel, --panel-alt, --grid-line, --text, --muted, --green, --cyan, --pink, --warning, --shadow-green, --shadow-cyan. Use #RRGGBB for solid colors and rgba(R, G, B, A) only where transparency is useful. Do not emit background, background-color, color, border, box-shadow, list-style, place-items, inherit, or var(). For a cat theme, choose a warm feline palette (cream, ginger, brown, charcoal, or pink accents); do not use images or URLs.
+For a visual theme, use only these custom properties on body and body[data-theme]: --bg-1, --bg-2, --panel, --panel-alt, --grid-line, --text, --muted, --green, --cyan, --pink, --warning, --shadow-green, --shadow-cyan. Use #RRGGBB for solid colors and rgba(R, G, B, A) only where transparency is useful. Do not emit background, background-color, color, border, box-shadow, list-style, place-items, inherit, or var(). Do not use external images or URLs.
 Use only simple numeric pixel/rem dimensions, safe fractional grid columns, display:grid, columns 1 through 4, grid-column span 1 through 3 or 1 / -1, and standard text alignment values. Use grid-template-columns: repeat(2, minmax(0, 1fr)) for a two-column grid. Do not output rules with no allowed declarations. font-family must be exactly one of: "SFMono-Regular", "Consolas", "Liberation Mono", monospace; Arial, sans-serif; Verdana, sans-serif; "Trebuchet MS", sans-serif; Georgia, serif; "Courier New", monospace. No at-rules, other selectors, URLs, arbitrary variables, comments, or !important. The browser independently validates the returned CSS before applying it.`;
 
 function jsonResponse(body, status, origin) {
@@ -52,7 +53,11 @@ async function handleCommunityThemes(request, env, origin) {
           if (typeof theme.name !== "string" || theme.name.length > 40) {
             throw new Error("Invalid theme name.");
           }
-          return { name: theme.name, css: globalThis.PRISMThemeCss.sanitize(theme.css) };
+          return {
+            name: theme.name,
+            css: globalThis.PRISMThemeCss.sanitize(theme.css),
+            artwork: globalThis.PRISMThemeCss.sanitizeArtwork(theme.artwork)
+          };
         } catch (error) {
           console.error("A stored theme failed validation.", error);
           return null;
@@ -68,7 +73,7 @@ async function handleCommunityThemes(request, env, origin) {
   let payload;
   try {
     const body = await request.text();
-    if (body.length > 12000) {
+    if (body.length > 24000) {
       return jsonResponse({ error: "The theme is too large." }, 413, origin);
     }
     payload = JSON.parse(body);
@@ -80,14 +85,16 @@ async function handleCommunityThemes(request, env, origin) {
     return jsonResponse({ error: "Theme names must be 1–40 characters without control characters." }, 400, origin);
   }
   let css;
+  let artwork;
   try {
     css = globalThis.PRISMThemeCss.sanitize(payload?.css);
+    artwork = globalThis.PRISMThemeCss.sanitizeArtwork(payload?.artwork);
   } catch (error) {
-    return jsonResponse({ error: "The theme CSS did not pass validation." }, 400, origin);
+    return jsonResponse({ error: "The theme CSS or artwork did not pass validation." }, 400, origin);
   }
   const newestFirst = String(9999999999999 - Date.now()).padStart(13, "0");
   try {
-    await env.PUBLIC_THEMES.put(`theme:${newestFirst}:${crypto.randomUUID()}`, JSON.stringify({ name, css }));
+    await env.PUBLIC_THEMES.put(`theme:${newestFirst}:${crypto.randomUUID()}`, JSON.stringify({ name, css, artwork }));
   } catch (error) {
     console.error("Could not publish community theme.", error);
     return jsonResponse({ error: "Could not share the theme. Please try again." }, 503, origin);
@@ -405,7 +412,7 @@ export default {
           // emit the small JSON payload.
           reasoning_effort: "low",
           temperature: 0.2,
-          max_tokens: 2000
+          max_tokens: 3500
         }),
         signal: AbortSignal.timeout(25000)
       });
@@ -445,6 +452,12 @@ export default {
       return jsonResponse({ error: "The AI provider did not return valid layout CSS." }, 502, origin);
     }
 
-    return jsonResponse({ css: generated.css }, 200, origin);
+    try {
+      const artwork = globalThis.PRISMThemeCss.sanitizeArtwork(generated.artwork);
+      return jsonResponse({ css: generated.css, artwork }, 200, origin);
+    } catch (error) {
+      console.error("The AI provider returned invalid artwork.", error);
+      return jsonResponse({ error: "The AI returned invalid artwork. Please try again." }, 502, origin);
+    }
   }
 };
