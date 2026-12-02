@@ -17,6 +17,11 @@ const IMAGE_SYSTEM_PROMPT = SYSTEM_PROMPT.replace(
   `Return one JSON object only: {"css":"...","imagePrompt":null,"pawNumbers":false}. For a theme with a visual subject, set imagePrompt to a concise English description of an attractive polished illustration of that specific subject matching the requested style and colors. For a cat theme, describe an appealing cat illustration; set pawNumbers to true for cats or if paws are requested. For a layout-only or purely abstract color request, set imagePrompt to null and pawNumbers to false. Do not return vector shapes or Markdown.`
 );
 
+const IMAGES_SYSTEM_PROMPT = SYSTEM_PROMPT.replace(
+  /Return one JSON object only,[\s\S]*?If no illustration is appropriate, return artwork:null\./,
+  `Return one JSON object only: {"css":"...","imagePrompts":null,"pawNumbers":false}. For a visual theme, imagePrompts must be an array of exactly three distinct short English descriptions for three different, recognizable decorative objects or motifs that match the user's theme and requested visual style. Each description should describe one standalone illustration, not a dashboard, text or a collage. For a Christmas theme use a garland of Christmas string lights, wrapped Christmas presents, and a decorated Christmas tree. For a cat theme use different cat-themed subjects. Keep all three illustrations stylistically coherent. Set pawNumbers to true for cats or if paws are requested, otherwise false. For a layout-only or purely abstract color request, set imagePrompts to null and pawNumbers to false. Do not return vector shapes or Markdown.`
+);
+
 function jsonResponse(body, status, origin) {
   const headers = new Headers({
     "Content-Type": "application/json; charset=utf-8",
@@ -77,8 +82,8 @@ async function handleCommunityThemes(request, env, origin) {
           return {
             name: theme.name,
             css: globalThis.PRISMThemeCss.sanitize(theme.css),
-            artwork: artwork?.image ? null : artwork,
-            ...(artwork?.image ? { id: name } : {})
+            artwork: artwork?.image || artwork?.images ? null : artwork,
+            ...(artwork?.image || artwork?.images ? { id: name } : {})
           };
         } catch (error) {
           console.error("A stored theme failed validation.", error);
@@ -424,7 +429,7 @@ export default {
         body: JSON.stringify({
           model: env.GROQ_MODEL || "openai/gpt-oss-120b",
           messages: [
-            { role: "system", content: payload?.artworkFormat === "image" ? IMAGE_SYSTEM_PROMPT : SYSTEM_PROMPT },
+            { role: "system", content: payload?.artworkFormat === "images" ? IMAGES_SYSTEM_PROMPT : payload?.artworkFormat === "image" ? IMAGE_SYSTEM_PROMPT : SYSTEM_PROMPT },
             { role: "user", content: layoutRequest }
           ],
           // JSON Object Mode is more reliable for this small free-form CSS payload.
@@ -474,21 +479,31 @@ export default {
       return jsonResponse({ error: "The AI provider did not return valid layout CSS." }, 502, origin);
     }
 
-    if (payload?.artworkFormat === "image") {
-      if ((generated.imagePrompt !== null && (typeof generated.imagePrompt !== "string" || !generated.imagePrompt.trim() || generated.imagePrompt.length > 500))
+    if (payload?.artworkFormat === "image" || payload?.artworkFormat === "images") {
+      const multiple = payload.artworkFormat === "images";
+      const prompts = multiple ? generated.imagePrompts : generated.imagePrompt;
+      if ((prompts !== null && (multiple
+        ? !Array.isArray(prompts) || prompts.length !== 3 || prompts.some((prompt) => typeof prompt !== "string" || !prompt.trim() || prompt.length > 500)
+        : typeof prompts !== "string" || !prompts.trim() || prompts.length > 500))
         || typeof generated.pawNumbers !== "boolean") {
         return jsonResponse({ error: "The AI returned an invalid image description. Please try again." }, 502, origin);
       }
-      if (generated.imagePrompt === null) {
+      if (prompts === null) {
         return jsonResponse({ css: generated.css, artwork: null }, 200, origin);
       }
       if (!env.AI) return jsonResponse({ error: "Image generation is not configured." }, 503, origin);
       try {
-        const result = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", {
-          prompt: `A single high-quality polished digital illustration, focused on the subject, no text, no lettering, no interface or dashboard: ${generated.imagePrompt.trim()}`,
-          steps: 4
-        });
-        const artwork = globalThis.PRISMThemeCss.sanitizeArtwork({ image: result.image, pawNumbers: generated.pawNumbers });
+        const descriptions = multiple ? prompts : [prompts];
+        const images = await Promise.all(descriptions.map(async (prompt) => {
+          const result = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", {
+            prompt: `A single high-quality polished digital illustration, focused on the subject, no text, no lettering, no interface or dashboard: ${prompt.trim()}`,
+            steps: 4
+          });
+          return result.image;
+        }));
+        const artwork = globalThis.PRISMThemeCss.sanitizeArtwork(multiple
+          ? { images, pawNumbers: generated.pawNumbers }
+          : { image: images[0], pawNumbers: generated.pawNumbers });
         return jsonResponse({ css: generated.css, artwork }, 200, origin);
       } catch (error) {
         console.error("Image generation failed.", error);

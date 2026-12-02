@@ -1398,9 +1398,32 @@ function applyDashboardLayout(layoutName) {
 function renderThemeArtwork(artwork) {
   const container = document.getElementById("theme-artwork");
   container.replaceChildren();
+  document.querySelectorAll(".theme-decoration").forEach((element) => element.remove());
+  document.querySelectorAll(".panel-label.has-theme-decoration").forEach((element) => element.classList.remove("has-theme-decoration"));
   delete document.body.dataset.pawNumbers;
   if (artwork) {
-    if (artwork.image) {
+    if (artwork.images) {
+      const createDecoration = (imageData) => {
+        const image = document.createElement("img");
+        image.className = "theme-decoration";
+        image.src = `data:image/jpeg;base64,${imageData}`;
+        image.alt = "";
+        image.setAttribute("aria-hidden", "true");
+        return image;
+      };
+      container.appendChild(createDecoration(artwork.images[0]));
+      document.querySelectorAll(".dashboard-grid .panel-label, .module-grid .panel-label").forEach((label, index) => {
+        label.classList.add("has-theme-decoration");
+        label.appendChild(createDecoration(artwork.images[(index + 1) % artwork.images.length]));
+      });
+      const strip = document.createElement("div");
+      strip.className = "theme-decoration theme-decoration-strip";
+      strip.setAttribute("aria-hidden", "true");
+      for (let index = 0; index < 9; index++) {
+        strip.appendChild(createDecoration(artwork.images[index % artwork.images.length]));
+      }
+      document.querySelector(".system-header").after(strip);
+    } else if (artwork.image) {
       const image = document.createElement("img");
       image.src = `data:image/jpeg;base64,${artwork.image}`;
       image.alt = "";
@@ -1468,6 +1491,23 @@ function applyGeneratedLayoutCss(css, artwork = null) {
   });
 }
 
+async function resizeThemeImages(artwork) {
+  if (!artwork?.images) return artwork;
+  const images = await Promise.all(artwork.images.map(async (data) => {
+    const image = new Image();
+    image.src = `data:image/jpeg;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 256;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Could not prepare the generated theme graphics.");
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.82).split(",")[1];
+  }));
+  return window.PRISMThemeCss.sanitizeArtwork({ images, pawNumbers: artwork.pawNumbers });
+}
+
 async function generateAiLayoutCss(request) {
   const endpoint = window.__PRISM_LAYOUT_AI_ENDPOINT__;
   if (!endpoint) {
@@ -1477,7 +1517,7 @@ async function generateAiLayoutCss(request) {
   const response = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ request, artworkFormat: "image" })
+    body: JSON.stringify({ request, artworkFormat: "images" })
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -1486,7 +1526,8 @@ async function generateAiLayoutCss(request) {
   if (typeof result.css !== "string") {
     throw new Error("The shared AI service did not return CSS.");
   }
-  return { css: result.css, artwork: window.PRISMThemeCss.sanitizeArtwork(result.artwork) };
+  const artwork = window.PRISMThemeCss.sanitizeArtwork(result.artwork);
+  return { css: result.css, artwork: await resizeThemeImages(artwork) };
 }
 
 function getSharedThemesUrl() {
