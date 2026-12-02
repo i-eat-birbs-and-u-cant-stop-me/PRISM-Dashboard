@@ -84,6 +84,14 @@ test("keeps the existing AI generation route working", async (context) => {
 test("keeps valid model output when extra rules have unsupported declarations", () => {
   const generated = "body { --text: #fff0dd; } .panel { background: var(--panel); } .module-grid { grid-template-columns: repeat(2,1fr); gap: 12px; }";
   assert.equal(globalThis.PRISMThemeCss.sanitize(generated),
-    "body { --text: #fff0dd; }\n.module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }");
+    "body[data-theme] { --text: #fff0dd; }\n.module-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }");
   assert.throws(() => globalThis.PRISMThemeCss.sanitize(".panel { background: var(--panel); }"));
+});
+
+test("theme variables override preset specificity and preserve safe visual styling", () => {
+  const generated = "body { --bg-1: #f5e9d3; --text: #4b2e2e; font-size: 16px; } .panel { border-radius: 20px; text-transform: none; }";
+  assert.equal(globalThis.PRISMThemeCss.sanitize(generated),
+    "body[data-theme] { --bg-1: #f5e9d3; --text: #4b2e2e; }\nbody { font-size: 16px; }\n.panel { border-radius: 20px; text-transform: none; }");
+  assert.throws(() => globalThis.PRISMThemeCss.sanitize(".panel { border-radius: 900px; }"));
+  assert.throws(() => globalThis.PRISMThemeCss.sanitize("body { --bg-1: url(https://example.com); }"));
 });

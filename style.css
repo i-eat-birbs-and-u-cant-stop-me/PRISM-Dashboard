@@ -1375,6 +1375,64 @@ body[data-layout="schedule-focus"] .panel-schedule {
   box-shadow: 0 0 0 2px rgba(94, 242, 201, 0.12);
 }
 
+body[data-ai-colors="true"] {
+  background: linear-gradient(180deg, var(--bg-1), var(--bg-2));
+}
+
+body[data-ai-colors="true"] .app-shell,
+body[data-ai-colors="true"] .settings-dropdown {
+  background: var(--bg-1);
+  box-shadow: none;
+}
+
+body[data-ai-colors="true"] .system-header,
+body[data-ai-colors="true"] .settings-panel-block,
+body[data-ai-colors="true"] .profile-overview > div,
+body[data-ai-colors="true"] .todo-item,
+body[data-ai-colors="true"] .launch-grid a,
+body[data-ai-colors="true"] .schedule-list li,
+body[data-ai-colors="true"] .deadline-list li,
+body[data-ai-colors="true"] .priority-list li,
+body[data-ai-colors="true"] .mini-list li,
+body[data-ai-colors="true"] .log-list li,
+body[data-ai-colors="true"] .saved-link-item,
+body[data-ai-colors="true"] .teacher-request-card,
+body[data-ai-colors="true"] .menu-item,
+body[data-ai-colors="true"] .layout-preset,
+body[data-ai-colors="true"] .theme-option {
+  background: var(--panel-alt);
+  border-color: var(--grid-line);
+  box-shadow: none;
+}
+
+body[data-ai-colors="true"] .panel {
+  box-shadow: none;
+}
+
+body[data-ai-colors="true"] input:not([type="checkbox"]),
+body[data-ai-colors="true"] select,
+body[data-ai-colors="true"] textarea {
+  background: var(--panel);
+  border-color: var(--grid-line);
+  color: var(--text);
+}
+
+body[data-ai-colors="true"] .primary-button,
+body[data-ai-colors="true"] .todo-form button,
+body[data-ai-colors="true"] .teacher-approve-button {
+  background: var(--panel);
+  border-color: var(--green);
+  color: var(--green);
+}
+
+body[data-ai-colors="true"] .brand,
+body[data-ai-colors="true"] .account-name,
+body[data-ai-colors="true"] .header-center,
+body[data-ai-colors="true"] .profile-school-tag,
+body[data-ai-colors="true"] .clock-time {
+  text-shadow: none;
+}
+
 @media (max-width: 900px) {
   .system-header {
     grid-template-columns: 1fr;

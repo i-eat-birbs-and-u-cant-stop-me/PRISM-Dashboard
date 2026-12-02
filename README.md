@@ -26,6 +26,8 @@ Homework tasks and due dates drive the priorities and upcoming-deadlines panels.
 
 Color themes and font choices are independent. Choose a typeface from Settings -> Themes. Settings -> Layout AI includes ready-made layouts and a Groq-powered CSS generator. Generated CSS is checked against a browser-side allowlist and saved only in that browser; it does not modify or publish the website source.
 
+AI color themes replace the dashboard's fixed cyberpunk surfaces with the generated palette, including cards, controls and settings. Select a theme preset or layout preset to remove the AI styling. The generator is limited to safe dashboard CSS and cannot add images or arbitrary code.
+
 After generating or applying a custom theme, users can give it a public name and share it from Settings -> Layout AI. Shared themes are stored in Cloudflare KV and the gallery shows the 100 most recently shared themes. Do not include personal information in public names. Published names and styles are not moderated; the administrator should monitor the gallery. Cloudflare KV is eventually consistent, so a newly shared theme may take time to appear for everyone.
 
 Settings -> Teacher Controls lets a Google-authenticated user request teacher access. The configured administrator receives an email and can approve or deny requests in that panel. Approval creates a server-side teacher role; student linking and teacher dashboard editing tools are not implemented yet.

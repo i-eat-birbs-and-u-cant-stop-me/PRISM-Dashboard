@@ -46,7 +46,7 @@ function sanitizeGeneratedCss(css) {
     "display", "column-count", "gap", "row-gap", "column-gap", "padding",
     "margin", "margin-top", "margin-bottom", "font-family", "font-size",
     "font-weight", "letter-spacing", "line-height", "text-align",
-    "align-items", "justify-items", "justify-content",
+    "align-items", "justify-items", "justify-content", "border-radius", "text-transform",
     "--bg-1", "--bg-2", "--panel", "--panel-alt", "--grid-line", "--text",
     "--muted", "--green", "--cyan", "--pink", "--warning", "--shadow-green", "--shadow-cyan"
   ]);
@@ -68,6 +68,7 @@ function sanitizeGeneratedCss(css) {
     }
 
     const declarations = [];
+    const themeDeclarations = [];
     for (const rawDeclaration of match[2].split(";")) {
       const declaration = rawDeclaration.trim();
       if (!declaration) {
@@ -88,9 +89,16 @@ function sanitizeGeneratedCss(css) {
         // independently validated allowlist instead of discarding a usable theme.
         continue;
       }
-      declarations.push(`${property}: ${value}`);
+      if (property.startsWith("--")) {
+        themeDeclarations.push(`${property}: ${value}`);
+      } else {
+        declarations.push(`${property}: ${value}`);
+      }
     }
 
+    if (themeDeclarations.length) {
+      rules.push(`body[data-theme] { ${themeDeclarations.join("; ")}; }`);
+    }
     if (declarations.length) {
       rules.push(`${selectors.join(", ")} { ${declarations.join("; ")}; }`);
     }
@@ -157,6 +165,10 @@ function isSafeLayoutCssValue(property, value, selectors, safeFontFamilies) {
     }
     case "font-weight":
       return /^(?:400|500|600|700|normal|bold)$/.test(value);
+    case "border-radius":
+      return isPixelLength(value, 32);
+    case "text-transform":
+      return /^(?:none|uppercase|lowercase|capitalize)$/.test(value);
     case "letter-spacing": {
       const spacing = value.match(/^(-?\d+(?:\.\d+)?)(px|em)$/);
       return spacing !== null && Number(spacing[1]) >= -0.2 && Number(spacing[1]) <= 0.5;
