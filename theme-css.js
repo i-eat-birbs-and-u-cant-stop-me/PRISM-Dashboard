@@ -189,5 +189,51 @@ function isSafeLayoutCssValue(property, value, selectors, safeFontFamilies) {
   }
 }
 
-globalThis.PRISMThemeCss = Object.freeze({ sanitize: sanitizeGeneratedCss, FONT_STACKS });
+function sanitizeArtwork(artwork) {
+  if (artwork === null || artwork === undefined) {
+    return null;
+  }
+  if (typeof artwork !== "object" || Array.isArray(artwork)
+    || !Array.isArray(artwork.shapes) || artwork.shapes.length < 1 || artwork.shapes.length > 40
+    || typeof artwork.pawNumbers !== "boolean") {
+    throw new Error("The generated artwork has an invalid format.");
+  }
+  const number = (value) => {
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 100) {
+      throw new Error("Artwork coordinates must be numbers between 0 and 100.");
+    }
+    return value;
+  };
+  const shapes = artwork.shapes.map((shape) => {
+    if (!shape || typeof shape !== "object" || Array.isArray(shape)
+      || typeof shape.fill !== "string" || !/^#[0-9a-f]{6}$/i.test(shape.fill)) {
+      throw new Error("The generated artwork contains an invalid shape or color.");
+    }
+    if (shape.type === "circle") {
+      return { type: "circle", cx: number(shape.cx), cy: number(shape.cy), r: number(shape.r), fill: shape.fill };
+    }
+    if (shape.type === "ellipse") {
+      return { type: "ellipse", cx: number(shape.cx), cy: number(shape.cy), rx: number(shape.rx), ry: number(shape.ry), fill: shape.fill };
+    }
+    if (shape.type === "polygon") {
+      if (!Array.isArray(shape.points) || shape.points.length < 3 || shape.points.length > 20) {
+        throw new Error("The generated artwork contains an invalid polygon.");
+      }
+      return {
+        type: "polygon",
+        points: shape.points.map((point) => {
+          if (!Array.isArray(point) || point.length !== 2) {
+            throw new Error("The generated artwork contains an invalid point.");
+          }
+          return [number(point[0]), number(point[1])];
+        }),
+        fill: shape.fill
+      };
+    }
+    throw new Error("The generated artwork contains an unsupported shape.");
+  });
+  return { shapes, pawNumbers: artwork.pawNumbers };
+}
+
+globalThis.PRISMThemeCss = Object.freeze({ sanitize: sanitizeGeneratedCss, sanitizeArtwork, FONT_STACKS });
 })();

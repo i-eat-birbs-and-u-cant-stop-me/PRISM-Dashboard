@@ -1005,6 +1005,32 @@ body[data-layout="schedule-focus"] .panel-schedule {
   justify-content: center;
 }
 
+.theme-artwork {
+  pointer-events: none;
+}
+
+.theme-artwork svg {
+  display: block;
+  width: min(120px, 35%);
+  height: auto;
+  margin: 0 auto 8px;
+}
+
+.paw-digit {
+  position: relative;
+  isolation: isolate;
+}
+
+.paw-digit::before {
+  content: "🐾";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  opacity: 0.25;
+  font-size: 0.75em;
+  pointer-events: none;
+}
+
 .clock-time {
   font-size: clamp(2.4rem, 5vw, 4rem);
   font-weight: 700;

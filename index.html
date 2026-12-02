@@ -8,14 +8,14 @@
       name="description"
       content="Personal Routine Interface for Student Management"
     />
-    <link rel="stylesheet" href="style.css?v=20261202-ai-theme-fix" />
+    <link rel="stylesheet" href="style.css?v=20261203-ai-artwork" />
     <script>
       window.__PRISM_GOOGLE_CLIENT_ID__ = "170006870019-ckb9b2mvfaqhcvchdj64gd251s02k3bt.apps.googleusercontent.com";
       window.__PRISM_GOOGLE_AUTH_ENABLED__ = true;
       window.__PRISM_LAYOUT_AI_ENDPOINT__ = "https://prism-layout-ai.giladcaldwell11.workers.dev/generate";
       window.__PRISM_TEACHER_API_BASE_URL__ = "https://prism-layout-ai.giladcaldwell11.workers.dev";
     </script>
-    <script src="theme-css.js?v=20261202-ai-theme-fix"></script>
+    <script src="theme-css.js?v=20261203-ai-artwork"></script>
   </head>
   <body>
     <div id="auth-screen" class="auth-screen" aria-label="Account setup">
@@ -279,7 +279,7 @@
           <div class="settings-panel-block">
             <h3>AI-generated layout & theme</h3>
             <p class="layout-assistant-description">
-              Uses the shared P.R.I.S.M. AI service to generate a safe CSS override for this browser. Try “a warm ginger-cat theme” or describe a layout. Requests are sent to the service; do not enter homework questions or personal information.
+              Uses the shared P.R.I.S.M. AI service to create a theme and simple vector illustrations. Try “a warm ginger-cat theme with paw-print numbers” or describe a layout. Requests are sent to the service; do not enter homework questions or personal information.
             </p>
             <form id="layout-assistant-form" class="layout-assistant-form">
               <label for="layout-assistant-input">Describe your layout or theme</label>
@@ -291,15 +291,15 @@
                 autocomplete="off"
                 required
               />
-              <button id="layout-assistant-submit" type="submit" class="primary-button">Generate &amp; apply CSS</button>
+              <button id="layout-assistant-submit" type="submit" class="primary-button">Generate &amp; apply theme</button>
             </form>
             <p id="layout-assistant-status" class="layout-assistant-status" role="status" aria-live="polite">
-              Generated CSS is saved in this browser. You can choose to share it publicly when you are ready.
+              Generated styling and artwork are saved in this browser. You can choose to share them publicly when you are ready.
             </p>
           </div>
           <div id="share-theme-block" class="settings-panel-block" hidden>
             <h3>Share your theme</h3>
-            <p class="layout-assistant-description">The name and styling will be public. Do not include personal information in the name.</p>
+            <p class="layout-assistant-description">The name, styling, and artwork will be public. Do not include personal information in the name.</p>
             <form id="share-theme-form" class="layout-assistant-form">
               <label for="share-theme-name">Public theme name</label>
               <input id="share-theme-name" type="text" maxlength="40" required />
@@ -381,6 +381,7 @@
       <main class="dashboard-grid">
         <section class="panel panel-clock" aria-labelledby="clock-heading">
           <div class="panel-label" id="clock-heading">CORE CLOCK</div>
+          <div id="theme-artwork" class="theme-artwork" aria-hidden="true"></div>
           <div id="clock" class="clock-time">--:--:--</div>
           <div id="greeting" class="greeting">Initializing...</div>
           <div id="date" class="date-text">Loading date...</div>
@@ -470,6 +471,6 @@
       </section>
     </div>
 
-    <script src="script.js?v=20261202-ai-theme-fix"></script>
+    <script src="script.js?v=20261203-ai-artwork"></script>
   </body>
 </html>
