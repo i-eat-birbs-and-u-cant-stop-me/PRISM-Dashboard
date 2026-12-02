@@ -22,6 +22,9 @@ const IMAGES_SYSTEM_PROMPT = SYSTEM_PROMPT.replace(
   `Return one JSON object only: {"css":"...","imagePrompts":null,"pawNumbers":false}. For a visual theme, imagePrompts must be an array of exactly three distinct short English descriptions for three different, recognizable decorative objects or motifs that match the user's theme and requested visual style. Each description should describe one standalone illustration, not a dashboard, text or a collage. For a Christmas theme use a garland of Christmas string lights, wrapped Christmas presents, and a decorated Christmas tree. For a cat theme use different cat-themed subjects. Keep all three illustrations stylistically coherent. Set pawNumbers to true for cats or if paws are requested, otherwise false. For a layout-only or purely abstract color request, set imagePrompts to null and pawNumbers to false. Do not return vector shapes or Markdown.`
 );
 
+const ANIMATED_IMAGES_SYSTEM_PROMPT = `${IMAGES_SYSTEM_PROMPT}
+Also return "animations": an array of exactly three values, corresponding to imagePrompts in order. Each must be one of "none", "float", "sway", or "twinkle". When the user requests animated or moving images, select fitting gentle motions (for example twinkle for lights and sway for trees). Otherwise use "none" for all three. These effects animate the whole illustration, not individual parts.`;
+
 function jsonResponse(body, status, origin) {
   const headers = new Headers({
     "Content-Type": "application/json; charset=utf-8",
@@ -429,7 +432,7 @@ export default {
         body: JSON.stringify({
           model: env.GROQ_MODEL || "openai/gpt-oss-120b",
           messages: [
-            { role: "system", content: payload?.artworkFormat === "images" ? IMAGES_SYSTEM_PROMPT : payload?.artworkFormat === "image" ? IMAGE_SYSTEM_PROMPT : SYSTEM_PROMPT },
+            { role: "system", content: payload?.artworkFormat === "animated-images" ? ANIMATED_IMAGES_SYSTEM_PROMPT : payload?.artworkFormat === "images" ? IMAGES_SYSTEM_PROMPT : payload?.artworkFormat === "image" ? IMAGE_SYSTEM_PROMPT : SYSTEM_PROMPT },
             { role: "user", content: layoutRequest }
           ],
           // JSON Object Mode is more reliable for this small free-form CSS payload.
@@ -479,8 +482,9 @@ export default {
       return jsonResponse({ error: "The AI provider did not return valid layout CSS." }, 502, origin);
     }
 
-    if (payload?.artworkFormat === "image" || payload?.artworkFormat === "images") {
-      const multiple = payload.artworkFormat === "images";
+    if (["image", "images", "animated-images"].includes(payload?.artworkFormat)) {
+      const multiple = payload.artworkFormat !== "image";
+      const animated = payload.artworkFormat === "animated-images";
       const prompts = multiple ? generated.imagePrompts : generated.imagePrompt;
       if ((prompts !== null && (multiple
         ? !Array.isArray(prompts) || prompts.length !== 3 || prompts.some((prompt) => typeof prompt !== "string" || !prompt.trim() || prompt.length > 500)
@@ -490,6 +494,10 @@ export default {
       }
       if (prompts === null) {
         return jsonResponse({ css: generated.css, artwork: null }, 200, origin);
+      }
+      if (animated && (!Array.isArray(generated.animations) || generated.animations.length !== 3
+        || generated.animations.some((animation) => !["none", "float", "sway", "twinkle"].includes(animation)))) {
+        return jsonResponse({ error: "The AI returned invalid image animations. Please try again." }, 502, origin);
       }
       if (!env.AI) return jsonResponse({ error: "Image generation is not configured." }, 503, origin);
       try {
@@ -502,7 +510,7 @@ export default {
           return result.image;
         }));
         const artwork = globalThis.PRISMThemeCss.sanitizeArtwork(multiple
-          ? { images, pawNumbers: generated.pawNumbers }
+          ? { images, pawNumbers: generated.pawNumbers, ...(animated ? { animations: generated.animations } : {}) }
           : { image: images[0], pawNumbers: generated.pawNumbers });
         return jsonResponse({ css: generated.css, artwork }, 200, origin);
       } catch (error) {

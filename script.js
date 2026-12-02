@@ -1403,24 +1403,27 @@ function renderThemeArtwork(artwork) {
   delete document.body.dataset.pawNumbers;
   if (artwork) {
     if (artwork.images) {
-      const createDecoration = (imageData) => {
+      const createDecoration = (index) => {
         const image = document.createElement("img");
         image.className = "theme-decoration";
-        image.src = `data:image/jpeg;base64,${imageData}`;
+        image.src = `data:image/jpeg;base64,${artwork.images[index]}`;
+        if (artwork.animations?.[index] && artwork.animations[index] !== "none") {
+          image.dataset.animation = artwork.animations[index];
+        }
         image.alt = "";
         image.setAttribute("aria-hidden", "true");
         return image;
       };
-      container.appendChild(createDecoration(artwork.images[0]));
+      container.appendChild(createDecoration(0));
       document.querySelectorAll(".dashboard-grid .panel-label, .module-grid .panel-label").forEach((label, index) => {
         label.classList.add("has-theme-decoration");
-        label.appendChild(createDecoration(artwork.images[(index + 1) % artwork.images.length]));
+        label.appendChild(createDecoration((index + 1) % artwork.images.length));
       });
       const strip = document.createElement("div");
       strip.className = "theme-decoration theme-decoration-strip";
       strip.setAttribute("aria-hidden", "true");
       for (let index = 0; index < 9; index++) {
-        strip.appendChild(createDecoration(artwork.images[index % artwork.images.length]));
+        strip.appendChild(createDecoration(index % artwork.images.length));
       }
       document.querySelector(".system-header").after(strip);
     } else if (artwork.image) {
@@ -1505,7 +1508,7 @@ async function resizeThemeImages(artwork) {
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     return canvas.toDataURL("image/jpeg", 0.82).split(",")[1];
   }));
-  return window.PRISMThemeCss.sanitizeArtwork({ images, pawNumbers: artwork.pawNumbers });
+  return window.PRISMThemeCss.sanitizeArtwork({ ...artwork, images });
 }
 
 async function generateAiLayoutCss(request) {
@@ -1517,7 +1520,7 @@ async function generateAiLayoutCss(request) {
   const response = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ request, artworkFormat: "images" })
+    body: JSON.stringify({ request, artworkFormat: "animated-images" })
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
