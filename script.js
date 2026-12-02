@@ -15,14 +15,7 @@ const TEACHER_API_BASE_URL = window.__PRISM_TEACHER_API_BASE_URL__ || "";
 const TEACHER_ACCESS_TOKEN_KEY = "prism.teacherAccessToken";
 const GOOGLE_CLIENT_ID = window.__PRISM_GOOGLE_CLIENT_ID__ || "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com";
 const GOOGLE_AUTH_ENABLED = window.__PRISM_GOOGLE_AUTH_ENABLED__ === true;
-const FONT_STACKS = {
-  system: '"SFMono-Regular", "Consolas", "Liberation Mono", monospace',
-  arial: "Arial, sans-serif",
-  verdana: "Verdana, sans-serif",
-  trebuchet: '"Trebuchet MS", sans-serif',
-  georgia: "Georgia, serif",
-  courier: '"Courier New", monospace'
-};
+const FONT_STACKS = window.PRISMThemeCss.FONT_STACKS;
 
 function getProfile() {
   const saved = localStorage.getItem(PROFILE_KEY);
@@ -1370,6 +1363,10 @@ function applyDashboardLayout(layoutName) {
   localStorage.setItem(LAYOUT_KEY, nextLayout);
   localStorage.removeItem(AI_LAYOUT_CSS_KEY);
   document.getElementById("ai-layout-styles")?.remove();
+  const shareBlock = document.getElementById("share-theme-block");
+  if (shareBlock) {
+    shareBlock.hidden = true;
+  }
 
   document.querySelectorAll(".layout-preset").forEach((button) => {
     const isActive = button.dataset.layoutChoice === nextLayout;
@@ -1380,178 +1377,15 @@ function applyDashboardLayout(layoutName) {
   return nextLayout;
 }
 
-function sanitizeGeneratedCss(css) {
-  if (typeof css !== "string" || css.length > 5000) {
-    throw new Error("The generated CSS is empty or too long.");
-  }
-
-  const safeSelectors = new Set([
-    "body",
-    "body[data-theme]",
-    ".app-shell",
-    ".system-header",
-    ".dashboard-grid",
-    ".module-grid",
-    ".module-grid .panel",
-    ".panel",
-    ".panel-focus",
-    ".panel-schedule",
-    ".panel-deadlines",
-    ".panel-priority",
-    ".panel-notes",
-    ".panel-clock",
-    ".panel-todo",
-    ".panel-launch",
-    ".panel-label",
-    ".clock-time",
-    ".profile-overview",
-    ".todo-list",
-    ".launch-grid",
-    ".schedule-list",
-    ".deadline-list",
-    ".priority-list",
-    ".notes-input"
-  ]);
-  const safeFontFamilies = new Set(Object.values(FONT_STACKS));
-  const safeProperties = new Set([
-    "width", "max-width", "min-height", "grid-template-columns", "grid-column",
-    "display", "column-count", "gap", "row-gap", "column-gap", "padding",
-    "margin", "margin-top", "margin-bottom", "font-family", "font-size",
-    "font-weight", "letter-spacing", "line-height", "text-align",
-    "align-items", "justify-items", "justify-content",
-    "--bg-1", "--bg-2", "--panel", "--panel-alt", "--grid-line", "--text",
-    "--muted", "--green", "--cyan", "--pink", "--warning", "--shadow-green", "--shadow-cyan"
-  ]);
-  const source = css.trim();
-
-  if (!source || /[@<>\\]|\/\*|\*\/|url\s*\(|expression\s*\(|!important/i.test(source)) {
-    throw new Error("The generated CSS included unsupported or unsafe syntax.");
-  }
-
-  const rules = [];
-  const rulePattern = /\s*([^{}]+)\{([^{}]*)\}/gy;
-  let match;
-  let consumedLength = 0;
-  while ((match = rulePattern.exec(source)) !== null) {
-    consumedLength = rulePattern.lastIndex;
-    const selectors = match[1].split(",").map((selector) => selector.trim());
-    if (!selectors.length || selectors.some((selector) => !safeSelectors.has(selector))) {
-      throw new Error("The generated CSS tried to style something outside the dashboard layout.");
-    }
-
-    const declarations = [];
-    for (const rawDeclaration of match[2].split(";")) {
-      const declaration = rawDeclaration.trim();
-      if (!declaration) {
-        continue;
-      }
-      const separator = declaration.indexOf(":");
-      if (separator < 1) {
-        throw new Error("The generated CSS contains an invalid declaration.");
-      }
-
-      const property = declaration.slice(0, separator).trim().toLowerCase();
-      const value = declaration.slice(separator + 1).trim();
-      if (!safeProperties.has(property) || !isSafeLayoutCssValue(property, value, selectors, safeFontFamilies)) {
-        // Model output can contain harmless extra declarations. Keep only the
-        // independently validated allowlist instead of discarding a usable theme.
-        continue;
-      }
-      declarations.push(`${property}: ${value}`);
-    }
-
-    if (!declarations.length) {
-      throw new Error("The generated CSS did not include any usable layout changes.");
-    }
-    rules.push(`${selectors.join(", ")} { ${declarations.join("; ")}; }`);
-  }
-
-  if (!rules.length || consumedLength !== source.length) {
-    throw new Error("The generated CSS could not be safely parsed.");
-  }
-  return rules.join("\n");
-}
-
-function isSafeLayoutCssValue(property, value, selectors, safeFontFamilies) {
-  const isOnly = (...allowedSelectors) => selectors.every((selector) => allowedSelectors.includes(selector));
-  const isThemeProperty = property.startsWith("--");
-  const isThemeSelector = isOnly("body", "body[data-theme]");
-  if (isThemeProperty) {
-    if (!isThemeSelector) {
-      return false;
-    }
-    if (/^#[0-9a-fA-F]{6}$/.test(value)) {
-      return true;
-    }
-    const rgba = value.match(/^rgba\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(0(?:\.\d+)?|1(?:\.0+)?)\s*\)$/);
-    return rgba !== null && rgba.slice(1, 4).every((component) => Number(component) <= 255);
-  }
-  const lengths = value.split(/\s+/);
-  const isPixelLength = (item, max = 48) => {
-    const match = item.match(/^(\d+(?:\.\d+)?)px$/);
-    return match !== null && Number(match[1]) <= max;
-  };
-
-  if (["gap", "row-gap", "column-gap", "padding", "margin", "margin-top", "margin-bottom"].includes(property)) {
-    return lengths.length <= (["gap", "row-gap", "column-gap", "margin-top", "margin-bottom"].includes(property) ? 1 : 4)
-      && lengths.every((length) => isPixelLength(length));
-  }
-
-  switch (property) {
-    case "width":
-    case "max-width":
-      return isOnly(".app-shell") && /^(?:\d{3,4}px|100%)$/.test(value);
-    case "min-height":
-      return isOnly(".panel", ".panel-focus", ".panel-schedule", ".panel-deadlines", ".panel-priority", ".panel-notes", ".panel-clock", ".panel-todo", ".panel-launch")
-        && isPixelLength(value, 600);
-    case "grid-template-columns":
-      return isOnly(".dashboard-grid", ".module-grid", ".profile-overview")
-        && (/^repeat\(\s*[1-4]\s*,\s*minmax\(0,\s*1fr\)\s*\)$/.test(value)
-          || /^(?:\d+(?:\.\d+)?fr\s*){1,4}$/.test(value));
-    case "grid-column":
-      return selectors.every((selector) => selector.startsWith(".panel-"))
-        && /^(?:span [1-3]|1 \/ -1)$/.test(value);
-    case "display":
-      return isOnly(".dashboard-grid", ".module-grid", ".profile-overview") && value === "grid";
-    case "column-count":
-      return isOnly(".module-grid") && /^[1-4]$/.test(value);
-    case "font-family":
-      return safeFontFamilies.has(value);
-    case "font-size": {
-      const size = value.match(/^(\d+(?:\.\d+)?)(px|rem)$/);
-      if (!size) {
-        return false;
-      }
-      const amount = Number(size[1]);
-      return size[2] === "px" ? amount >= 12 && amount <= 64 : amount >= 0.75 && amount <= 4;
-    }
-    case "font-weight":
-      return /^(?:400|500|600|700|normal|bold)$/.test(value);
-    case "letter-spacing": {
-      const spacing = value.match(/^(-?\d+(?:\.\d+)?)(px|em)$/);
-      return spacing !== null && Number(spacing[1]) >= -0.2 && Number(spacing[1]) <= 0.5;
-    }
-    case "line-height": {
-      const height = Number(value);
-      return /^\d+(?:\.\d+)?$/.test(value) && height >= 1 && height <= 2;
-    }
-    case "text-align":
-      return /^(?:left|right|center)$/.test(value);
-    case "align-items":
-    case "justify-items":
-      return /^(?:start|end|center|stretch)$/.test(value);
-    case "justify-content":
-      return /^(?:start|end|center|stretch|space-between|space-around)$/.test(value);
-    default:
-      return false;
-  }
-}
-
 function applyGeneratedLayoutCss(css) {
-  const safeCss = sanitizeGeneratedCss(css);
+  const safeCss = window.PRISMThemeCss.sanitize(css);
   localStorage.setItem(AI_LAYOUT_CSS_KEY, safeCss);
   localStorage.setItem(LAYOUT_KEY, "ai");
   document.body.dataset.layout = "ai";
+  const shareBlock = document.getElementById("share-theme-block");
+  if (shareBlock) {
+    shareBlock.hidden = false;
+  }
 
   let styleElement = document.getElementById("ai-layout-styles");
   if (!styleElement) {
@@ -1588,6 +1422,120 @@ async function generateAiLayoutCss(request) {
   return result.css;
 }
 
+function getSharedThemesUrl() {
+  const endpoint = window.__PRISM_LAYOUT_AI_ENDPOINT__;
+  if (!endpoint) {
+    throw new Error("The shared theme service has not been configured.");
+  }
+  const url = new URL(endpoint);
+  url.pathname = "/themes";
+  url.search = "";
+  url.hash = "";
+  return url.toString();
+}
+
+async function sharedThemesRequest(options) {
+  const response = await fetch(getSharedThemesUrl(), options);
+  let result;
+  try {
+    result = await response.json();
+  } catch (error) {
+    throw new Error(`The theme service returned an invalid response (${response.status}).`);
+  }
+  if (!response.ok) {
+    throw new Error(result.error || `The theme service returned ${response.status}.`);
+  }
+  return result;
+}
+
+async function loadSharedThemes() {
+  const list = document.getElementById("shared-themes-list");
+  const status = document.getElementById("shared-themes-status");
+  status.textContent = "Loading community themes...";
+  try {
+    const result = await sharedThemesRequest();
+    if (!Array.isArray(result.themes)) {
+      throw new Error("The theme service returned an invalid theme list.");
+    }
+    const items = document.createDocumentFragment();
+    let count = 0;
+    for (const theme of result.themes) {
+      let css;
+      try {
+        if (typeof theme.name !== "string") {
+          throw new Error("Invalid theme name.");
+        }
+        css = window.PRISMThemeCss.sanitize(theme.css);
+      } catch (error) {
+        console.warn("A shared theme could not be displayed.", error);
+        continue;
+      }
+      const item = document.createElement("li");
+      item.className = "shared-theme-item";
+      const name = document.createElement("strong");
+      name.textContent = theme.name;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "layout-preset";
+      button.textContent = "Apply";
+      button.setAttribute("aria-label", `Apply theme ${theme.name}`);
+      button.addEventListener("click", () => {
+        try {
+          applyGeneratedLayoutCss(css);
+          document.getElementById("layout-assistant-status").textContent = `Applied “${theme.name}” in this browser.`;
+        } catch (error) {
+          console.error("Could not apply community theme.", error);
+          status.textContent = `Could not apply the theme: ${error.message}`;
+        }
+      });
+      item.append(name, button);
+      items.appendChild(item);
+      count++;
+    }
+    list.replaceChildren(items);
+    status.textContent = count ? `${count} community theme${count === 1 ? "" : "s"} available.` : "No community themes are available yet.";
+  } catch (error) {
+    console.error("Could not load community themes.", error);
+    status.textContent = `Could not load community themes: ${error.message}`;
+  }
+}
+
+function initializeThemeSharing() {
+  const form = document.getElementById("share-theme-form");
+  const nameInput = document.getElementById("share-theme-name");
+  const status = document.getElementById("share-theme-status");
+  const submitButton = document.getElementById("share-theme-submit");
+  document.getElementById("refresh-shared-themes").addEventListener("click", loadSharedThemes);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const name = nameInput.value.trim();
+    const css = localStorage.getItem(AI_LAYOUT_CSS_KEY);
+    if (!name || !css) {
+      status.textContent = "Create a theme and give it a name before sharing.";
+      return;
+    }
+    submitButton.disabled = true;
+    status.textContent = "Sharing your theme...";
+    try {
+      const safeCss = window.PRISMThemeCss.sanitize(css);
+      await sharedThemesRequest({
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, css: safeCss })
+      });
+      status.textContent = "Theme shared. It may take a little time to appear in the gallery.";
+      nameInput.value = "";
+      await loadSharedThemes();
+    } catch (error) {
+      console.error("Could not share theme.", error);
+      status.textContent = `Could not share your theme: ${error.message}`;
+    } finally {
+      submitButton.disabled = false;
+    }
+  });
+  loadSharedThemes();
+}
+
 function initializeLayoutAssistant() {
   const form = document.getElementById("layout-assistant-form");
   const input = document.getElementById("layout-assistant-input");
@@ -1621,6 +1569,8 @@ function initializeLayoutAssistant() {
       status.textContent = "Applied the selected preset layout.";
     });
   });
+
+  initializeThemeSharing();
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();

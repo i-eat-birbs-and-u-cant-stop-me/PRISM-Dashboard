@@ -1,3 +1,5 @@
+import "../theme-css.js";
+
 const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
 const GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo";
 const RESEND_EMAILS_URL = "https://api.resend.com/emails";
@@ -7,7 +9,7 @@ const SYSTEM_PROMPT = `Generate CSS only for the P.R.I.S.M. dashboard. Do not an
 Allowed selectors: body, body[data-theme], .app-shell, .system-header, .dashboard-grid, .module-grid, .module-grid .panel, .panel, .panel-focus, .panel-schedule, .panel-deadlines, .panel-priority, .panel-notes, .panel-clock, .panel-todo, .panel-launch, .panel-label, .clock-time, .profile-overview, .todo-list, .launch-grid, .schedule-list, .deadline-list, .priority-list, .notes-input.
 Allowed layout properties: width, max-width, min-height, grid-template-columns, grid-column, display, column-count, gap, row-gap, column-gap, padding, margin, margin-top, margin-bottom, font-family, font-size, font-weight, letter-spacing, line-height, text-align, align-items, justify-items, justify-content.
 For a visual theme, use only these custom properties on body and body[data-theme]: --bg-1, --bg-2, --panel, --panel-alt, --grid-line, --text, --muted, --green, --cyan, --pink, --warning, --shadow-green, --shadow-cyan. Use #RRGGBB for solid colors and rgba(R, G, B, A) only where transparency is useful. Do not emit background, background-color, color, border, box-shadow, list-style, place-items, inherit, or var(). For a cat theme, choose a warm feline palette (cream, ginger, brown, charcoal, or pink accents); do not use images or URLs.
-Use only simple numeric pixel/rem dimensions, safe fractional grid columns, display:grid, columns 1 through 4, grid-column span 1 through 3 or 1 / -1, and standard text alignment values. font-family must be exactly one of: "SFMono-Regular", "Consolas", "Liberation Mono", monospace; Arial, sans-serif; Verdana, sans-serif; "Trebuchet MS", sans-serif; Georgia, serif; "Courier New", monospace. No at-rules, other selectors, URLs, arbitrary variables, functions other than rgba, comments, or !important. The browser independently validates the returned CSS before applying it.`;
+Use only simple numeric pixel/rem dimensions, safe fractional grid columns, display:grid, columns 1 through 4, grid-column span 1 through 3 or 1 / -1, and standard text alignment values. Use grid-template-columns: repeat(2, minmax(0, 1fr)) for a two-column grid. Do not output rules with no allowed declarations. font-family must be exactly one of: "SFMono-Regular", "Consolas", "Liberation Mono", monospace; Arial, sans-serif; Verdana, sans-serif; "Trebuchet MS", sans-serif; Georgia, serif; "Courier New", monospace. No at-rules, other selectors, URLs, arbitrary variables, comments, or !important. The browser independently validates the returned CSS before applying it.`;
 
 function jsonResponse(body, status, origin) {
   const headers = new Headers({
@@ -19,6 +21,78 @@ function jsonResponse(body, status, origin) {
     headers.set("Access-Control-Allow-Origin", origin);
   }
   return new Response(JSON.stringify(body), { status, headers });
+}
+
+async function handleCommunityThemes(request, env, origin) {
+  if (!env.PUBLIC_THEMES || !env.LAYOUT_AI_LIMITER) {
+    console.error("Community themes are missing storage or rate limiting.");
+    return jsonResponse({ error: "Community themes are not configured." }, 503, origin);
+  }
+  if (request.method !== "GET" && request.method !== "POST") {
+    return jsonResponse({ error: "Not found." }, 404, origin);
+  }
+  const ipAddress = request.headers.get("CF-Connecting-IP");
+  if (!ipAddress) {
+    return jsonResponse({ error: "Could not identify the request for rate limiting." }, 400, origin);
+  }
+  const { success } = await env.LAYOUT_AI_LIMITER.limit({ key: `themes:${ipAddress}` });
+  if (!success) {
+    return jsonResponse({ error: "Too many theme requests. Please try again in a minute." }, 429, origin);
+  }
+
+  if (request.method === "GET") {
+    try {
+      const { keys } = await env.PUBLIC_THEMES.list({ prefix: "theme:", limit: 100 });
+      const themes = await Promise.all(keys.map(async ({ name }) => {
+        const theme = await env.PUBLIC_THEMES.get(name, "json");
+        if (!theme) {
+          return null;
+        }
+        try {
+          if (typeof theme.name !== "string" || theme.name.length > 40) {
+            throw new Error("Invalid theme name.");
+          }
+          return { name: theme.name, css: globalThis.PRISMThemeCss.sanitize(theme.css) };
+        } catch (error) {
+          console.error("A stored theme failed validation.", error);
+          return null;
+        }
+      }));
+      return jsonResponse({ themes: themes.filter(Boolean) }, 200, origin);
+    } catch (error) {
+      console.error("Could not read community themes.", error);
+      return jsonResponse({ error: "Could not load community themes." }, 503, origin);
+    }
+  }
+
+  let payload;
+  try {
+    const body = await request.text();
+    if (body.length > 12000) {
+      return jsonResponse({ error: "The theme is too large." }, 413, origin);
+    }
+    payload = JSON.parse(body);
+  } catch (error) {
+    return jsonResponse({ error: "Send a JSON body containing a theme name and CSS." }, 400, origin);
+  }
+  const name = typeof payload?.name === "string" ? payload.name.trim() : "";
+  if (!name || name.length > 40 || /[\u0000-\u001f\u007f]/.test(name)) {
+    return jsonResponse({ error: "Theme names must be 1–40 characters without control characters." }, 400, origin);
+  }
+  let css;
+  try {
+    css = globalThis.PRISMThemeCss.sanitize(payload?.css);
+  } catch (error) {
+    return jsonResponse({ error: "The theme CSS did not pass validation." }, 400, origin);
+  }
+  const newestFirst = String(9999999999999 - Date.now()).padStart(13, "0");
+  try {
+    await env.PUBLIC_THEMES.put(`theme:${newestFirst}:${crypto.randomUUID()}`, JSON.stringify({ name, css }));
+  } catch (error) {
+    console.error("Could not publish community theme.", error);
+    return jsonResponse({ error: "Could not share the theme. Please try again." }, 503, origin);
+  }
+  return jsonResponse({ name }, 201, origin);
 }
 
 function escapeHtml(value) {
@@ -262,7 +336,7 @@ export default {
         status: 204,
         headers: {
           "Access-Control-Allow-Origin": origin,
-          "Access-Control-Allow-Methods": "POST, OPTIONS",
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
           "Access-Control-Allow-Headers": "Authorization, Content-Type",
           "Access-Control-Max-Age": "86400",
           "Vary": "Origin"
@@ -273,6 +347,10 @@ export default {
     const pathname = new URL(request.url).pathname;
     if (pathname.startsWith("/teacher/")) {
       return handleTeacherApi(request, env, pathname, origin);
+    }
+
+    if (pathname === "/themes") {
+      return handleCommunityThemes(request, env, origin);
     }
 
     if (pathname !== "/generate" || request.method !== "POST") {

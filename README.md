@@ -26,6 +26,8 @@ Homework tasks and due dates drive the priorities and upcoming-deadlines panels.
 
 Color themes and font choices are independent. Choose a typeface from Settings -> Themes. Settings -> Layout AI includes ready-made layouts and a Groq-powered CSS generator. Generated CSS is checked against a browser-side allowlist and saved only in that browser; it does not modify or publish the website source.
 
+After generating or applying a custom theme, users can give it a public name and share it from Settings -> Layout AI. Shared themes are stored in Cloudflare KV and the gallery shows the 100 most recently shared themes. Do not include personal information in public names. Published names and styles are not moderated; the administrator should monitor the gallery. Cloudflare KV is eventually consistent, so a newly shared theme may take time to appear for everyone.
+
 Settings -> Teacher Controls lets a Google-authenticated user request teacher access. The configured administrator receives an email and can approve or deny requests in that panel. Approval creates a server-side teacher role; student linking and teacher dashboard editing tools are not implemented yet.
 
 ### Configure shared Groq layout AI
@@ -34,7 +36,7 @@ The static GitHub Pages site must not contain a Groq API key. The optional Cloud
 
 The Worker is deployed at `https://prism-layout-ai.giladcaldwell11.workers.dev`. To activate its Groq integration, open Terminal in this repository and run `npx --yes wrangler@4.151.3 secret put GROQ_API_KEY`. Paste the Groq key only into Wrangler's secure prompt. Do not put it in chat, frontend code, or a committed file. After adding the secret, push the updated site to `main` so GitHub Pages publishes the shared Worker endpoint.
 
-The Worker only accepts the configured GitHub Pages origin and limits each IP to 12 requests per minute (Cloudflare's rate limiting is approximate). The endpoint is public, so visitors may consume your Groq quota; configure provider-side usage limits and monitor usage. Do not publish the API key or put it in frontend code.
+The Worker accepts the configured GitHub Pages origin and local loopback origins. It limits AI and community-theme requests separately to approximately 12 requests per minute per IP. The endpoint is public, so visitors may consume your Groq quota or publish themes; configure provider-side usage limits and monitor usage. Shared CSS is checked using the same allowlist on the Worker and in the browser. Do not publish the API key or put it in frontend code.
 
 ### Configure teacher permission requests
 
