@@ -473,7 +473,32 @@ function renderTodos() {
     todoList.appendChild(empty);
   }
 
-  todoItems.forEach((item) => {
+  const groupedItems = todoItems
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => {
+      const subjectA = a.item.subject || "";
+      const subjectB = b.item.subject || "";
+      if (subjectA === subjectB) {
+        return a.index - b.index;
+      }
+      if (!subjectA || !subjectB) {
+        return subjectA ? -1 : 1;
+      }
+      return subjectA.localeCompare(subjectB);
+    })
+    .map((entry) => entry.item);
+  let currentGroup = null;
+
+  groupedItems.forEach((item) => {
+    const groupName = item.subject || "Other";
+    if (groupName !== currentGroup) {
+      currentGroup = groupName;
+      const heading = document.createElement("li");
+      heading.className = "todo-group-heading";
+      heading.textContent = groupName;
+      todoList.appendChild(heading);
+    }
+
     const li = document.createElement("li");
     li.className = `todo-item ${item.done ? "done" : ""}`;
 
