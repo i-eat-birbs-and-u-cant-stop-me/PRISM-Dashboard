@@ -1230,6 +1230,36 @@ body[data-layout="schedule-focus"] .panel-schedule {
   color: var(--muted);
 }
 
+.todo-bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.todo-bulk-bar [hidden] {
+  display: none;
+}
+
+.todo-bulk-button {
+  padding: 6px 10px;
+  cursor: pointer;
+  font-size: 0.75rem;
+}
+
+.todo-bulk-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.todo-select-box {
+  accent-color: var(--pink);
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
 .todo-delete {
   border: 1px solid rgba(255, 94, 168, 0.45);
   background: transparent;

@@ -408,6 +408,12 @@
         <section class="panel panel-todo" aria-labelledby="todo-heading">
           <div class="panel-label" id="todo-heading">STUDENT TASK MATRIX</div>
 
+          <div id="todo-bulk-bar" class="todo-bulk-bar">
+            <button id="todo-select-toggle" type="button" class="mini-delete todo-bulk-button">Select</button>
+            <button id="todo-select-all" type="button" class="mini-delete todo-bulk-button" hidden>Select all</button>
+            <button id="todo-delete-selected" type="button" class="todo-delete todo-bulk-button" hidden disabled>Delete selected</button>
+          </div>
+
           <ul id="todo-list" class="todo-list" aria-live="polite"></ul>
 
           <form id="todo-form" class="todo-form">

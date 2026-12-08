@@ -588,25 +588,120 @@ function renderTodos() {
     deleteButton.textContent = "X";
     deleteButton.setAttribute("aria-label", `Delete task: ${item.text}`);
     deleteButton.addEventListener("click", () => {
-      const filteredTodos = getTodos().filter((todo) => todo.id !== item.id);
-      saveTodos(filteredTodos);
-      if (item.source === "classroom") {
-        const closed = getClosedAssignments().filter((entry) => entry.id !== item.id);
-        saveClosedAssignments([...closed, item]);
-        renderClosedAssignments();
-      }
-      renderTodos();
+      deleteTodos([item.id]);
     });
 
     left.appendChild(checkbox);
     left.appendChild(textWrap);
     li.appendChild(left);
-    li.appendChild(deleteButton);
+    if (todoSelectMode) {
+      const selectBox = document.createElement("input");
+      selectBox.type = "checkbox";
+      selectBox.className = "todo-select-box";
+      selectBox.checked = selectedTodoIds.has(item.id);
+      selectBox.setAttribute("aria-label", `Select task: ${item.text}`);
+      selectBox.addEventListener("change", () => {
+        if (selectBox.checked) {
+          selectedTodoIds.add(item.id);
+        } else {
+          selectedTodoIds.delete(item.id);
+        }
+        updateBulkBar();
+      });
+      li.appendChild(selectBox);
+    } else {
+      li.appendChild(deleteButton);
+    }
     todoList.appendChild(li);
   });
 
+  updateBulkBar();
   renderSubjectFocus(todoItems);
   renderTaskWidgets(todoItems);
+}
+
+let todoSelectMode = false;
+const selectedTodoIds = new Set();
+
+// Removes tasks; Classroom assignments are also recorded as closed so syncing won't re-add them.
+function deleteTodos(ids) {
+  const idSet = new Set(ids);
+  const todos = getTodos();
+  const closedItems = todos.filter((todo) => idSet.has(todo.id) && todo.source === "classroom");
+  saveTodos(todos.filter((todo) => !idSet.has(todo.id)));
+  if (closedItems.length) {
+    const closed = getClosedAssignments().filter((entry) => !idSet.has(entry.id));
+    saveClosedAssignments([...closed, ...closedItems]);
+    renderClosedAssignments();
+  }
+  ids.forEach((id) => selectedTodoIds.delete(id));
+  renderTodos();
+}
+
+function updateBulkBar() {
+  const toggle = document.getElementById("todo-select-toggle");
+  const selectAll = document.getElementById("todo-select-all");
+  const deleteSelected = document.getElementById("todo-delete-selected");
+  if (!toggle || !selectAll || !deleteSelected) {
+    return;
+  }
+
+  const todos = getTodos();
+  const existingIds = new Set(todos.map((todo) => todo.id));
+  [...selectedTodoIds].forEach((id) => {
+    if (!existingIds.has(id)) {
+      selectedTodoIds.delete(id);
+    }
+  });
+
+  toggle.hidden = !todos.length && !todoSelectMode;
+  toggle.textContent = todoSelectMode ? "Cancel" : "Select";
+  selectAll.hidden = !todoSelectMode;
+  deleteSelected.hidden = !todoSelectMode;
+  const allSelected = todos.length > 0 && selectedTodoIds.size === todos.length;
+  selectAll.textContent = allSelected ? "Deselect all" : "Select all";
+  deleteSelected.disabled = selectedTodoIds.size === 0;
+  deleteSelected.textContent = selectedTodoIds.size
+    ? `Delete selected (${selectedTodoIds.size})`
+    : "Delete selected";
+}
+
+function initializeBulkDelete() {
+  const toggle = document.getElementById("todo-select-toggle");
+  const selectAll = document.getElementById("todo-select-all");
+  const deleteSelected = document.getElementById("todo-delete-selected");
+  if (!toggle || !selectAll || !deleteSelected) {
+    return;
+  }
+
+  toggle.addEventListener("click", () => {
+    todoSelectMode = !todoSelectMode;
+    selectedTodoIds.clear();
+    renderTodos();
+  });
+  selectAll.addEventListener("click", () => {
+    const todos = getTodos();
+    if (selectedTodoIds.size === todos.length) {
+      selectedTodoIds.clear();
+    } else {
+      todos.forEach((todo) => selectedTodoIds.add(todo.id));
+    }
+    renderTodos();
+  });
+  deleteSelected.addEventListener("click", () => {
+    const ids = [...selectedTodoIds];
+    if (!ids.length) {
+      return;
+    }
+    if (!window.confirm(`Delete ${ids.length} selected task${ids.length === 1 ? "" : "s"}?`)) {
+      return;
+    }
+    deleteTodos(ids);
+    if (!getTodos().length) {
+      todoSelectMode = false;
+      updateBulkBar();
+    }
+  });
 }
 
 function formatPoints(points) {
@@ -2362,6 +2457,7 @@ function initializeDashboard() {
   initializeSchedule();
   initializeQuickLinks();
   initializeClassroomSync();
+  initializeBulkDelete();
 
   const form = document.getElementById("todo-form");
   if (form) {
