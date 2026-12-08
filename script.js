@@ -469,7 +469,7 @@ function renderTodos() {
   if (!todoItems.length) {
     const empty = document.createElement("li");
     empty.className = "empty-widget-message";
-    empty.textContent = "No tasks yet. Add one below.";
+    empty.textContent = "No tasks yet. Sync Google Classroom in Settings → Links.";
     todoList.appendChild(empty);
   }
 
@@ -831,40 +831,6 @@ function getSafeMaterialUrl(value) {
   } catch (error) {
     return "";
   }
-}
-
-function addTodo(event) {
-  event.preventDefault();
-
-  const input = document.getElementById("todo-input");
-  const subjectInput = document.getElementById("todo-subject");
-  const dateInput = document.getElementById("todo-date");
-  const text = input.value.trim();
-  const subject = subjectInput ? subjectInput.value.trim() : "";
-  const dueDate = dateInput ? dateInput.value : "";
-
-  if (!text) {
-    return;
-  }
-
-  const currentTodos = getTodos();
-  currentTodos.push({
-    id: Date.now(),
-    text,
-    subject,
-    dueDate,
-    done: false
-  });
-
-  saveTodos(currentTodos);
-  input.value = "";
-  if (subjectInput) {
-    subjectInput.value = "";
-  }
-  if (dateInput) {
-    dateInput.value = "";
-  }
-  renderTodos();
 }
 
 function updateClock() {
@@ -2458,11 +2424,6 @@ function initializeDashboard() {
   initializeQuickLinks();
   initializeClassroomSync();
   initializeBulkDelete();
-
-  const form = document.getElementById("todo-form");
-  if (form) {
-    form.addEventListener("submit", addTodo);
-  }
 
   if (getProfile()) {
     updateClock();
