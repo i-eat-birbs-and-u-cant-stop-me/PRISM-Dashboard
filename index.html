@@ -110,6 +110,7 @@
           <button type="button" class="menu-item active" data-panel="profile">Profile</button>
           <button type="button" class="menu-item" data-panel="schedule">Schedule</button>
           <button type="button" class="menu-item" data-panel="links">Links</button>
+          <button type="button" class="menu-item" data-panel="turned-in">Turned In</button>
           <button type="button" class="menu-item" data-panel="closed-assignments">Closed</button>
           <button type="button" class="menu-item" data-panel="themes">Themes</button>
           <button type="button" class="menu-item" data-panel="layout-assistant">Layout AI</button>
@@ -212,6 +213,14 @@
           <div class="settings-panel-block">
             <h3>Saved links</h3>
             <ul id="saved-links-list" class="saved-links-list" aria-live="polite"></ul>
+          </div>
+        </div>
+
+        <div id="turned-in-panel" class="settings-panel" data-panel="turned-in" aria-label="Turned in assignments panel">
+          <div class="settings-panel-block">
+            <h3>Turned in assignments</h3>
+            <p class="integration-status">Assignments you've turned in are moved here when you sync. Add one back to your list if you want it.</p>
+            <ul id="turned-in-assignments-list" class="saved-links-list" aria-live="polite"></ul>
           </div>
         </div>
 

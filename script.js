@@ -13,6 +13,8 @@ const FONT_KEY = "prism.font";
 const QUICK_LINKS_KEY = "prism.quickLinks";
 const CLASSROOM_TOKEN_KEY = "prism.classroomToken";
 const CLOSED_ASSIGNMENTS_KEY = "prism.closedAssignments";
+const TURNED_IN_KEY = "prism.turnedInAssignments";
+const KEPT_ASSIGNMENTS_KEY = "prism.keptAssignments";
 const TEACHER_API_BASE_URL = window.__PRISM_TEACHER_API_BASE_URL__ || "";
 const TEACHER_ACCESS_TOKEN_KEY = "prism.teacherAccessToken";
 const GOOGLE_CLIENT_ID = window.__PRISM_GOOGLE_CLIENT_ID__ || "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com";
@@ -77,6 +79,93 @@ function getTodos() {
 
 function saveTodos(todoItems) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(todoItems));
+}
+
+function getTurnedInAssignments() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(TURNED_IN_KEY) || "[]");
+    return Array.isArray(parsed) ? parsed.filter((item) => item && item.id) : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function getKeptAssignmentIds() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(KEPT_ASSIGNMENTS_KEY) || "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+// Moves turned-in Classroom assignments (that the user hasn't re-added) out of the list.
+function routeTurnedInAssignments(todoItems) {
+  const kept = new Set(getKeptAssignmentIds());
+  const turnedIn = new Map(getTurnedInAssignments().map((item) => [item.id, item]));
+  const active = [];
+
+  todoItems.forEach((item) => {
+    if (item.source === "classroom" && item.done && !kept.has(item.id)) {
+      turnedIn.set(item.id, item);
+    } else {
+      active.push(item);
+    }
+  });
+
+  localStorage.setItem(TURNED_IN_KEY, JSON.stringify([...turnedIn.values()]));
+  return active;
+}
+
+function renderTurnedInAssignments() {
+  const list = document.getElementById("turned-in-assignments-list");
+  if (!list) {
+    return;
+  }
+
+  const turnedIn = getTurnedInAssignments();
+  list.innerHTML = "";
+
+  if (!turnedIn.length) {
+    const empty = document.createElement("li");
+    empty.className = "empty-state";
+    empty.textContent = "No turned-in assignments.";
+    list.appendChild(empty);
+    return;
+  }
+
+  turnedIn.forEach((item) => {
+    const li = document.createElement("li");
+    li.className = "saved-link-item";
+
+    const label = document.createElement("span");
+    label.textContent = item.subject ? `${item.text} (${item.subject})` : item.text;
+
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "primary-button";
+    add.textContent = "Add to list";
+    add.addEventListener("click", () => {
+      localStorage.setItem(
+        TURNED_IN_KEY,
+        JSON.stringify(getTurnedInAssignments().filter((entry) => entry.id !== item.id))
+      );
+      localStorage.setItem(
+        KEPT_ASSIGNMENTS_KEY,
+        JSON.stringify([...new Set([...getKeptAssignmentIds(), item.id])])
+      );
+      const todos = getTodos();
+      if (!todos.some((todo) => todo.id === item.id)) {
+        saveTodos([...todos, item]);
+      }
+      renderTodos();
+      renderTurnedInAssignments();
+    });
+
+    li.appendChild(label);
+    li.appendChild(add);
+    list.appendChild(li);
+  });
 }
 
 function getClosedAssignments() {
@@ -1211,8 +1300,9 @@ async function verifyClassroomSubmission(todo) {
           done: isClassroomWorkSubmitted(submission.state)
         }
       : item);
-    saveTodos(updatedTodos);
+    saveTodos(routeTurnedInAssignments(updatedTodos));
     renderTodos();
+    renderTurnedInAssignments();
     setClassroomStatus(
       isClassroomWorkSubmitted(submission.state)
         ? `"${todo.text}" is marked ${getSubmissionStatusLabel(submission.state).toLowerCase()} in Google Classroom.`
@@ -1293,9 +1383,15 @@ async function syncClassroomAssignments() {
     const manualTodos = priorTodos.filter((todo) => todo.source !== "classroom");
     const closedIds = new Set(getClosedAssignments().map((entry) => entry.id));
     const visibleAssignments = assignments.filter((assignment) => !closedIds.has(assignment.id));
-    saveTodos([...manualTodos, ...visibleAssignments]);
+    const keptIds = new Set(getKeptAssignmentIds());
+    const turnedInCount = visibleAssignments.filter((a) => a.done && !keptIds.has(a.id)).length;
+    // Rebuild the turned-in list from this sync so un-submitted work returns to the main list.
+    localStorage.setItem(TURNED_IN_KEY, "[]");
+    saveTodos(routeTurnedInAssignments([...manualTodos, ...visibleAssignments]));
     renderTodos();
-    setClassroomStatus(`Synced ${visibleAssignments.length} assignment${visibleAssignments.length === 1 ? "" : "s"}.`);
+    renderTurnedInAssignments();
+    const activeCount = visibleAssignments.length - turnedInCount;
+    setClassroomStatus(`Synced ${activeCount} assignment${activeCount === 1 ? "" : "s"} (${turnedInCount} turned in).`);
   } catch (error) {
     console.error("Google Classroom sync failed.", error);
     if (error.status === 401 || error.status === 403) {
@@ -1968,6 +2064,9 @@ function initializeSettingsNavigation() {
       }
       if (selectedPanel === "closed-assignments") {
         renderClosedAssignments();
+      }
+      if (selectedPanel === "turned-in") {
+        renderTurnedInAssignments();
       }
     });
   });
