@@ -110,6 +110,7 @@
           <button type="button" class="menu-item active" data-panel="profile">Profile</button>
           <button type="button" class="menu-item" data-panel="schedule">Schedule</button>
           <button type="button" class="menu-item" data-panel="links">Links</button>
+          <button type="button" class="menu-item" data-panel="closed-assignments">Closed</button>
           <button type="button" class="menu-item" data-panel="themes">Themes</button>
           <button type="button" class="menu-item" data-panel="layout-assistant">Layout AI</button>
           <button type="button" class="menu-item" data-panel="teacher-controls">Teacher Controls</button>
@@ -211,6 +212,14 @@
           <div class="settings-panel-block">
             <h3>Saved links</h3>
             <ul id="saved-links-list" class="saved-links-list" aria-live="polite"></ul>
+          </div>
+        </div>
+
+        <div id="closed-assignments-panel" class="settings-panel" data-panel="closed-assignments" aria-label="Closed assignments panel">
+          <div class="settings-panel-block">
+            <h3>Closed assignments</h3>
+            <p class="integration-status">Assignments you closed with X stay hidden when you sync. Restore them here.</p>
+            <ul id="closed-assignments-list" class="saved-links-list" aria-live="polite"></ul>
           </div>
         </div>
 

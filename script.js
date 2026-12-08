@@ -12,6 +12,7 @@ const AI_LAYOUT_ARTWORK_KEY = "prism.aiLayoutArtwork";
 const FONT_KEY = "prism.font";
 const QUICK_LINKS_KEY = "prism.quickLinks";
 const CLASSROOM_TOKEN_KEY = "prism.classroomToken";
+const CLOSED_ASSIGNMENTS_KEY = "prism.closedAssignments";
 const TEACHER_API_BASE_URL = window.__PRISM_TEACHER_API_BASE_URL__ || "";
 const TEACHER_ACCESS_TOKEN_KEY = "prism.teacherAccessToken";
 const GOOGLE_CLIENT_ID = window.__PRISM_GOOGLE_CLIENT_ID__ || "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com";
@@ -76,6 +77,64 @@ function getTodos() {
 
 function saveTodos(todoItems) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(todoItems));
+}
+
+function getClosedAssignments() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(CLOSED_ASSIGNMENTS_KEY) || "[]");
+    return Array.isArray(parsed) ? parsed.filter((item) => item && item.id) : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function saveClosedAssignments(items) {
+  localStorage.setItem(CLOSED_ASSIGNMENTS_KEY, JSON.stringify(items));
+}
+
+function renderClosedAssignments() {
+  const list = document.getElementById("closed-assignments-list");
+  if (!list) {
+    return;
+  }
+
+  const closed = getClosedAssignments();
+  list.innerHTML = "";
+
+  if (!closed.length) {
+    const empty = document.createElement("li");
+    empty.className = "empty-state";
+    empty.textContent = "No closed assignments.";
+    list.appendChild(empty);
+    return;
+  }
+
+  closed.forEach((item) => {
+    const li = document.createElement("li");
+    li.className = "saved-link-item";
+
+    const label = document.createElement("span");
+    label.className = "closed-assignment-label";
+    label.textContent = item.subject ? `${item.text} (${item.subject})` : item.text;
+
+    const restore = document.createElement("button");
+    restore.type = "button";
+    restore.className = "primary-button";
+    restore.textContent = "Restore";
+    restore.addEventListener("click", () => {
+      saveClosedAssignments(getClosedAssignments().filter((entry) => entry.id !== item.id));
+      const todos = getTodos();
+      if (!todos.some((todo) => todo.id === item.id)) {
+        saveTodos([...todos, item]);
+      }
+      renderTodos();
+      renderClosedAssignments();
+    });
+
+    li.appendChild(label);
+    li.appendChild(restore);
+    list.appendChild(li);
+  });
 }
 
 function formatDueDate(dateString) {
@@ -442,6 +501,11 @@ function renderTodos() {
     deleteButton.addEventListener("click", () => {
       const filteredTodos = getTodos().filter((todo) => todo.id !== item.id);
       saveTodos(filteredTodos);
+      if (item.source === "classroom") {
+        const closed = getClosedAssignments().filter((entry) => entry.id !== item.id);
+        saveClosedAssignments([...closed, item]);
+        renderClosedAssignments();
+      }
       renderTodos();
     });
 
@@ -1227,9 +1291,11 @@ async function syncClassroomAssignments() {
 
     const priorTodos = getTodos();
     const manualTodos = priorTodos.filter((todo) => todo.source !== "classroom");
-    saveTodos([...manualTodos, ...assignments]);
+    const closedIds = new Set(getClosedAssignments().map((entry) => entry.id));
+    const visibleAssignments = assignments.filter((assignment) => !closedIds.has(assignment.id));
+    saveTodos([...manualTodos, ...visibleAssignments]);
     renderTodos();
-    setClassroomStatus(`Synced ${assignments.length} assignment${assignments.length === 1 ? "" : "s"}.`);
+    setClassroomStatus(`Synced ${visibleAssignments.length} assignment${visibleAssignments.length === 1 ? "" : "s"}.`);
   } catch (error) {
     console.error("Google Classroom sync failed.", error);
     if (error.status === 401 || error.status === 403) {
@@ -1899,6 +1965,9 @@ function initializeSettingsNavigation() {
       });
       if (selectedPanel === "teacher-controls") {
         loadTeacherPermissions();
+      }
+      if (selectedPanel === "closed-assignments") {
+        renderClosedAssignments();
       }
     });
   });
