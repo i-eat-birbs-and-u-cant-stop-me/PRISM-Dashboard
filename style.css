@@ -1181,13 +1181,24 @@ body[data-layout="schedule-focus"] .panel-schedule {
 }
 
 .todo-details {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
   margin-top: 8px;
   color: var(--muted);
   font-size: 0.85rem;
   line-height: 1.5;
+}
+
+.todo-details[open] > summary ~ * {
+  margin-top: 8px;
+}
+
+.todo-details-toggle {
+  cursor: pointer;
+  color: var(--green);
+  user-select: none;
+}
+
+.todo-details-toggle:hover {
+  color: var(--text);
 }
 
 .todo-description {

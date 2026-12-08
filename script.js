@@ -392,8 +392,12 @@ function renderTodos() {
     }
 
     if (item.source === "classroom" && (item.description || item.materials?.length)) {
-      const details = document.createElement("div");
+      const details = document.createElement("details");
       details.className = "todo-details";
+      const summary = document.createElement("summary");
+      summary.className = "todo-details-toggle";
+      summary.textContent = item.description ? "Description" : "Materials";
+      details.appendChild(summary);
 
       if (item.description) {
         const description = document.createElement("p");
@@ -425,7 +429,7 @@ function renderTodos() {
         }
       }
 
-      if (details.childNodes.length) {
+      if (details.childNodes.length > 1) {
         textWrap.appendChild(details);
       }
     }
