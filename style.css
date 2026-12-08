@@ -873,23 +873,22 @@ body.dashboard-ready .auth-screen {
 }
 
 .profile-panel {
-  margin: 0 20px 18px;
-  min-height: auto;
+  margin: var(--grid-gap) var(--grid-gap) 0;
 }
 
 .profile-overview {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
+  gap: 10px;
 }
 
 .profile-overview > div {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
   background: rgba(9, 16, 20, 0.8);
   border: 1px solid rgba(79, 231, 255, 0.2);
-  padding: 12px;
+  padding: 8px 12px;
 }
 
 .mini-label {
@@ -904,60 +903,53 @@ body.dashboard-ready .auth-screen {
   font-size: 0.92rem;
 }
 
+.app-shell {
+  --grid-gap: 12px;
+}
+
+/* Boxes hug their content; clock and quick launch stack beside the tall task panel. */
 .dashboard-grid {
   display: grid;
-  grid-template-columns: 1.05fr 1.35fr 1fr;
-  gap: 18px;
-  padding: 20px;
+  grid-template-columns: calc((100% - 2 * var(--grid-gap)) / 3) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  gap: var(--grid-gap);
+  padding: var(--grid-gap);
+}
+
+.panel-todo {
+  grid-row: span 2;
 }
 
 .module-grid {
   column-count: 3;
-  column-gap: 18px;
-  padding: 0 20px 20px;
+  column-gap: var(--grid-gap);
+  padding: 0 var(--grid-gap);
 }
 
 .module-grid .panel {
   min-width: 0;
   min-height: 0;
-  margin: 0 0 18px;
+  margin: 0 0 var(--grid-gap);
   break-inside: avoid;
 }
 
 body[data-layout="compact"] .app-shell {
   width: min(1440px, calc(100vw - 12px));
-}
-
-body[data-layout="compact"] .dashboard-grid {
-  gap: 12px;
-  padding: 14px;
-}
-
-body[data-layout="compact"] .module-grid {
-  column-gap: 12px;
-  padding: 0 14px 14px;
+  --grid-gap: 8px;
 }
 
 body[data-layout="compact"] .panel {
-  padding: 14px;
+  padding: 8px 10px 10px;
 }
 
 body[data-layout="spacious"] .app-shell {
   width: min(1500px, calc(100vw - 24px));
-}
-
-body[data-layout="spacious"] .dashboard-grid {
-  gap: 24px;
-  padding: 24px;
-}
-
-body[data-layout="spacious"] .module-grid {
-  column-gap: 24px;
-  padding: 0 24px 24px;
+  --grid-gap: 20px;
 }
 
 body[data-layout="spacious"] .panel {
-  padding: 22px;
+  padding: 18px 20px 20px;
 }
 
 body[data-layout="two-column"] .module-grid {
@@ -972,7 +964,9 @@ body[data-layout="schedule-focus"] .module-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   column-count: initial;
-  gap: 18px;
+  align-items: start;
+  gap: var(--grid-gap);
+  padding-bottom: var(--grid-gap);
 }
 
 body[data-layout="schedule-focus"] .module-grid .panel {
@@ -984,8 +978,7 @@ body[data-layout="schedule-focus"] .panel-schedule {
 }
 
 .panel {
-  min-height: 280px;
-  padding: 18px 18px 20px;
+  padding: 12px 14px 14px;
   border: 1px solid var(--grid-line);
   background: linear-gradient(180deg, var(--panel), var(--panel-alt));
   box-shadow: inset 0 0 20px rgba(79, 231, 255, 0.02);
@@ -996,7 +989,7 @@ body[data-layout="schedule-focus"] .panel-schedule {
   letter-spacing: 0.22em;
   font-size: 0.68rem;
   text-transform: uppercase;
-  margin-bottom: 16px;
+  margin-bottom: 10px;
 }
 
 .panel-label.has-theme-decoration {
@@ -1062,9 +1055,7 @@ body[data-layout="schedule-focus"] .panel-schedule {
 .panel-clock {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  align-self: start;
-  min-height: 0;
+  container-type: inline-size;
 }
 
 .theme-artwork {
@@ -1102,19 +1093,19 @@ body[data-layout="schedule-focus"] .panel-schedule {
 }
 
 .clock-time {
-  font-size: clamp(2.4rem, 5vw, 4rem);
+  font-size: clamp(1.6rem, 12cqw, 3.4rem);
   font-weight: 700;
   letter-spacing: 0.02em;
   white-space: nowrap;
   color: var(--green);
   text-shadow: 0 0 14px var(--shadow-green);
-  margin-bottom: 12px;
+  margin-bottom: 6px;
 }
 
 .greeting {
-  font-size: 1.1rem;
+  font-size: 1rem;
   color: var(--text);
-  margin-bottom: 8px;
+  margin-bottom: 4px;
 }
 
 .date-text {
@@ -1125,16 +1116,29 @@ body[data-layout="schedule-focus"] .panel-schedule {
 
 .todo-list {
   list-style: none;
-  margin: 0 0 18px;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  margin: 0;
+  padding: 0 4px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  align-content: start;
+  align-items: start;
+  gap: 6px 8px;
+  max-height: 460px;
+  overflow-y: auto;
+}
+
+.todo-list > .empty-widget-message {
+  grid-column: 1 / -1;
+}
+
+.todo-list > .todo-item:has(.todo-details[open]) {
+  grid-column: 1 / -1;
 }
 
 .todo-group-heading {
-  margin-top: 8px;
-  padding-bottom: 4px;
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  padding-bottom: 2px;
   border-bottom: 1px solid rgba(94, 242, 201, 0.3);
   color: var(--green);
   font-size: 0.75rem;
@@ -1150,8 +1154,8 @@ body[data-layout="schedule-focus"] .panel-schedule {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
+  gap: 10px;
+  padding: 8px 10px;
   border: 1px solid rgba(94, 242, 201, 0.2);
   background: rgba(10, 18, 23, 0.9);
 }
@@ -1168,28 +1172,35 @@ body[data-layout="schedule-focus"] .panel-schedule {
   accent-color: var(--green);
   width: 16px;
   height: 16px;
+  margin: 2px 0 0;
   cursor: pointer;
 }
 
 .todo-text-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 2px;
+  flex: 1;
   min-width: 0;
 }
 
 .todo-text {
+  grid-column: 1 / -1;
   color: var(--text);
+  line-height: 1.3;
   word-break: break-word;
 }
 
 .todo-meta {
+  grid-column: 1;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  font-size: 0.7rem;
+  gap: 2px 8px;
+  font-size: 0.68rem;
   color: var(--muted);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -1198,14 +1209,21 @@ body[data-layout="schedule-focus"] .panel-schedule {
 }
 
 .todo-details {
-  margin-top: 8px;
+  grid-column: 2;
+  grid-row: 2;
   color: var(--muted);
-  font-size: 0.85rem;
-  line-height: 1.5;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.todo-details[open] {
+  grid-column: 1 / -1;
+  grid-row: auto;
+  margin-top: 4px;
 }
 
 .todo-details[open] > summary ~ * {
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
 .todo-details-toggle {
@@ -1251,7 +1269,7 @@ body[data-layout="schedule-focus"] .panel-schedule {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .todo-bulk-bar [hidden] {
@@ -1262,6 +1280,8 @@ body[data-layout="schedule-focus"] .panel-schedule {
   padding: 6px 10px;
   cursor: pointer;
   font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .todo-bulk-button:disabled {
@@ -1290,67 +1310,25 @@ body[data-layout="schedule-focus"] .panel-schedule {
   background: rgba(255, 94, 168, 0.1);
 }
 
-.todo-form {
-  display: flex;
-  gap: 10px;
-  margin-top: auto;
-  align-items: stretch;
-}
-
-.todo-form-inner {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
-.todo-meta-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 160px;
-  gap: 8px;
-}
-
-.todo-form input {
-  min-width: 0;
-  background: rgba(4, 10, 14, 0.9);
-  border: 1px solid rgba(79, 231, 255, 0.35);
-  color: var(--text);
-  padding: 12px 14px;
-  outline: none;
-}
-
-.todo-form input:focus {
-  border-color: var(--green);
-  box-shadow: 0 0 0 2px rgba(94, 242, 201, 0.18);
-}
-
-.todo-form button {
-  border: 1px solid var(--green);
-  background: rgba(94, 242, 201, 0.08);
-  color: var(--green);
-  padding: 12px 14px;
-  cursor: pointer;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
 .launch-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(120px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
 }
 
 .launch-grid a {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 70px;
+  min-height: 44px;
+  padding: 0 6px;
+  font-size: 0.8rem;
+  text-align: center;
   text-decoration: none;
   color: var(--text);
   background: rgba(9, 16, 20, 0.9);
   border: 1px solid rgba(79, 231, 255, 0.25);
-  letter-spacing: 0.1em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
@@ -1364,18 +1342,18 @@ body[data-layout="schedule-focus"] .panel-schedule {
 .subject-list {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 10px;
 }
 
 .subject-focus-note,
 .subject-focus-empty {
   color: var(--muted);
-  font-size: 0.78rem;
-  line-height: 1.5;
+  font-size: 0.72rem;
+  line-height: 1.4;
 }
 
 .subject-focus-note {
-  margin: 0 0 16px;
+  margin: 0 0 10px;
 }
 
 .subject-focus-empty {
@@ -1385,20 +1363,20 @@ body[data-layout="schedule-focus"] .panel-schedule {
 .subject-item {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
 }
 
 .subject-topline {
   display: flex;
   justify-content: space-between;
   color: var(--text);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .progress-bar {
-  height: 10px;
+  height: 8px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(94, 242, 201, 0.18);
   overflow: hidden;
@@ -1426,16 +1404,23 @@ body[data-layout="schedule-focus"] .panel-schedule {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 6px;
+}
+
+.deadline-list,
+.priority-list {
+  max-height: 280px;
+  overflow-y: auto;
 }
 
 .schedule-list li,
 .deadline-list li,
 .priority-list li {
   display: flex;
+  flex-shrink: 0;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
+  gap: 10px;
+  padding: 6px 10px;
   border: 1px solid rgba(79, 231, 255, 0.18);
   background: rgba(9, 16, 20, 0.8);
   color: var(--text);
@@ -1446,7 +1431,7 @@ body[data-layout="schedule-focus"] .panel-schedule {
   min-width: 0;
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: 12px;
+  gap: 10px;
 }
 
 .schedule-list .time {
@@ -1466,9 +1451,24 @@ body[data-layout="schedule-focus"] .panel-schedule {
   overflow-wrap: break-word;
 }
 
+.deadline-list li {
+  align-items: center;
+}
+
 .deadline-list strong {
+  flex-shrink: 0;
+  white-space: nowrap;
   color: var(--green);
   font-weight: 600;
+}
+
+.deadline-list li span,
+.priority-list li span {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .priority-list li {
@@ -1493,17 +1493,17 @@ body[data-layout="schedule-focus"] .panel-schedule {
 
 .notes-input {
   width: 100%;
-  min-height: 200px;
+  min-height: 120px;
   resize: vertical;
   background: rgba(4, 10, 14, 0.9);
   color: var(--text);
   border: 1px solid rgba(79, 231, 255, 0.25);
-  padding: 12px 14px;
+  padding: 8px 12px;
   font: inherit;
 }
 
 .notes-status {
-  margin: 8px 0 0;
+  margin: 6px 0 0;
   color: var(--muted);
   font-size: 0.7rem;
   line-height: 1.4;
@@ -1570,7 +1570,6 @@ body[data-ai-colors="true"] textarea {
 }
 
 body[data-ai-colors="true"] .primary-button,
-body[data-ai-colors="true"] .todo-form button,
 body[data-ai-colors="true"] .teacher-approve-button {
   background: var(--panel);
   border-color: var(--green);
@@ -1597,20 +1596,30 @@ body[data-ai-colors="true"] .clock-time {
     justify-content: center;
   }
 
-  .two-column,
-  .profile-overview {
+  .two-column {
     grid-template-columns: 1fr;
+  }
+
+  .profile-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .dashboard-grid {
     grid-template-columns: 1fr;
+    grid-template-rows: none;
+  }
+
+  .panel-todo {
+    grid-row: auto;
   }
 
   .module-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-count: initial;
-    gap: 18px;
+    align-items: start;
+    gap: var(--grid-gap);
+    padding-bottom: var(--grid-gap);
   }
 
   .module-grid .panel {

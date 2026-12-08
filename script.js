@@ -284,7 +284,7 @@ function renderTaskWidgets(todoItems) {
     if (!datedTasks.length) {
       const empty = document.createElement("li");
       empty.className = "empty-widget-message";
-      empty.textContent = "Add a due date to a task to see it here.";
+      empty.textContent = "No upcoming deadlines.";
       deadlineList.appendChild(empty);
     } else {
       datedTasks.forEach((item) => {
@@ -292,6 +292,7 @@ function renderTaskWidgets(todoItems) {
         const task = document.createElement("span");
         const due = document.createElement("strong");
         task.textContent = item.text;
+        task.title = item.text;
         due.textContent = formatDeadlineDate(item.dueDate);
         const dueDate = new Date(`${item.dueDate}T00:00:00`);
         const today = new Date();
@@ -322,7 +323,7 @@ function renderTaskWidgets(todoItems) {
     if (!openTasks.length) {
       const empty = document.createElement("li");
       empty.className = "empty-widget-message";
-      empty.textContent = "No open tasks. Add one in the task matrix.";
+      empty.textContent = "No open tasks.";
       priorityList.appendChild(empty);
       return;
     }
@@ -336,6 +337,7 @@ function renderTaskWidgets(todoItems) {
       checkbox.checked = item.done;
       checkbox.setAttribute("aria-label", `Mark task complete: ${item.text}`);
       label.textContent = item.text;
+      label.title = item.text;
 
       checkbox.addEventListener("change", () => {
         if (item.source === "classroom") {
@@ -539,12 +541,6 @@ function renderTodos() {
 
     const meta = document.createElement("div");
     meta.className = "todo-meta";
-
-    if (item.subject) {
-      const subject = document.createElement("span");
-      subject.textContent = item.subject;
-      meta.appendChild(subject);
-    }
 
     if (item.dueDate) {
       const due = document.createElement("span");
@@ -820,13 +816,13 @@ function renderSubjectFocus(todoItems = getTodos()) {
     fill.style.width = `${Math.min(course.percentage || 0, 100)}%`;
     progress.appendChild(fill);
 
-    const gradeDetails = document.createElement("p");
-    gradeDetails.className = "subject-focus-assignment";
-    gradeDetails.textContent = course.percentage === null
-      ? "No grades have been returned in Classroom yet."
-      : `${formatPoints(course.earnedPoints)} of ${formatPoints(course.possiblePoints)} points · ${course.gradedAssignments} graded assignment${course.gradedAssignments === 1 ? "" : "s"}`;
-
-    item.append(topline, progress, gradeDetails);
+    item.append(topline, progress);
+    if (course.percentage !== null) {
+      const gradeDetails = document.createElement("p");
+      gradeDetails.className = "subject-focus-assignment";
+      gradeDetails.textContent = `${formatPoints(course.earnedPoints)} of ${formatPoints(course.possiblePoints)} points · ${course.gradedAssignments} graded assignment${course.gradedAssignments === 1 ? "" : "s"}`;
+      item.appendChild(gradeDetails);
+    }
     subjectList.appendChild(item);
   });
 }
