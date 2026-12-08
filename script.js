@@ -144,7 +144,7 @@ function renderTurnedInAssignments() {
     const add = document.createElement("button");
     add.type = "button";
     add.className = "primary-button";
-    add.textContent = "Add to list";
+    add.textContent = "Recover";
     add.addEventListener("click", () => {
       localStorage.setItem(
         TURNED_IN_KEY,
