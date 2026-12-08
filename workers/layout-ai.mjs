@@ -265,7 +265,7 @@ async function handleTeacherApi(request, env, pathname, origin) {
       }
 
       const existing = existingResult.results?.[0];
-      if (existing?.status === "pending" && existing.notification_sent_at) {
+      if (existing?.status === "pending") {
         return jsonResponse({ status: "pending" }, 200, origin);
       }
       if (existing?.status === "denied" && Date.now() - Date.parse(existing.updated_at) < 24 * 60 * 60 * 1000) {
@@ -284,14 +284,17 @@ async function handleTeacherApi(request, env, pathname, origin) {
           updated_at = excluded.updated_at
       `).bind(user.sub, user.email, user.name, now, now).run();
 
-      if (!await sendTeacherRequestEmail(env, user, now)) {
-        return jsonResponse({ error: "Your request was saved, but the notification email could not be sent. Please try again later." }, 502, origin);
+      // The request is already saved and visible to the administrator, so email is best-effort.
+      const notified = await sendTeacherRequestEmail(env, user, now).catch((error) => {
+        console.error("Teacher request email failed.", error);
+        return false;
+      });
+      if (notified) {
+        await env.TEACHER_DB.prepare(
+          "UPDATE teacher_requests SET notification_sent_at = ?, updated_at = ? WHERE user_sub = ? AND status = 'pending'"
+        ).bind(now, now, user.sub).run();
       }
-
-      await env.TEACHER_DB.prepare(
-        "UPDATE teacher_requests SET notification_sent_at = ?, updated_at = ? WHERE user_sub = ? AND status = 'pending'"
-      ).bind(now, now, user.sub).run();
-      return jsonResponse({ status: "pending" }, 200, origin);
+      return jsonResponse({ status: "pending", emailed: notified }, 200, origin);
     } catch (error) {
       console.error("Could not create or email the teacher permission request.", error);
       return jsonResponse({ error: "Could not submit the teacher permission request." }, 500, origin);
