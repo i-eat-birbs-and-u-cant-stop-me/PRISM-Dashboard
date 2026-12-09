@@ -16,7 +16,6 @@ const BASIC_THEME_KEY = "prism.basicTheme";
 const CLOSED_ASSIGNMENTS_KEY = "prism.closedAssignments";
 const TURNED_IN_KEY = "prism.turnedInAssignments";
 const KEPT_ASSIGNMENTS_KEY = "prism.keptAssignments";
-const SUGGESTIONS_KEY = "prism.suggestions";
 const TEACHER_API_BASE_URL = window.__PRISM_TEACHER_API_BASE_URL__ || "";
 const TEACHER_ACCESS_TOKEN_KEY = "prism.teacherAccessToken";
 const GOOGLE_CLIENT_ID = window.__PRISM_GOOGLE_CLIENT_ID__ || "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com";
@@ -464,35 +463,56 @@ function initializeSchedule() {
   });
 }
 
-function getSuggestions() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(SUGGESTIONS_KEY) || "[]");
-    return Array.isArray(parsed)
-      ? parsed.filter((suggestion) => suggestion && suggestion.id && typeof suggestion.text === "string")
-      : [];
-  } catch (error) {
-    console.warn("Could not parse saved suggestions.", error);
-    return [];
+function setSuggestionsStatus(message) {
+  const status = document.getElementById("suggestions-status");
+  if (status) {
+    status.textContent = message;
   }
 }
 
-function saveSuggestions(suggestions) {
-  localStorage.setItem(SUGGESTIONS_KEY, JSON.stringify(suggestions));
+async function suggestionsApiRequest(path, payload = {}) {
+  if (!TEACHER_API_BASE_URL) {
+    throw new Error("The suggestions service is not configured for this site.");
+  }
+  const accessToken = sessionStorage.getItem(TEACHER_ACCESS_TOKEN_KEY);
+  if (!accessToken) {
+    throw new Error("Sign in with Google to continue.");
+  }
+
+  let response;
+  try {
+    response = await fetch(`${TEACHER_API_BASE_URL}${path}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(payload)
+    });
+  } catch (error) {
+    throw new Error("Could not reach the suggestions service. Check your internet connection and try again.");
+  }
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    if (response.status === 401) {
+      sessionStorage.removeItem(TEACHER_ACCESS_TOKEN_KEY);
+    }
+    throw new Error(result.error || "The suggestions request failed.");
+  }
+  return result;
 }
 
-function renderSuggestions() {
+function renderSuggestions(suggestions, isAdmin) {
   const list = document.getElementById("suggestions-list");
   if (!list) {
     return;
   }
-
-  const suggestions = getSuggestions();
   list.replaceChildren();
 
   if (!suggestions.length) {
     const empty = document.createElement("li");
     empty.className = "empty-widget-message";
-    empty.textContent = "No suggestions saved yet.";
+    empty.textContent = isAdmin ? "No suggestions submitted yet." : "You have not sent any suggestions yet.";
     list.appendChild(empty);
     return;
   }
@@ -501,46 +521,126 @@ function renderSuggestions() {
     const item = document.createElement("li");
     item.className = "saved-link-item suggestion-item";
 
+    const content = document.createElement("div");
+    content.className = "suggestion-content";
+    if (isAdmin) {
+      const sender = document.createElement("strong");
+      sender.textContent = suggestion.submitterName || suggestion.submitterEmail;
+      const email = document.createElement("span");
+      email.className = "suggestion-meta";
+      email.textContent = suggestion.submitterEmail;
+      content.append(sender, email);
+    }
     const text = document.createElement("span");
     text.textContent = suggestion.text;
+    content.appendChild(text);
 
-    const removeButton = document.createElement("button");
-    removeButton.type = "button";
-    removeButton.className = "mini-delete";
-    removeButton.textContent = "Remove";
-    removeButton.setAttribute("aria-label", "Remove suggestion");
-    removeButton.addEventListener("click", () => {
-      saveSuggestions(getSuggestions().filter((entry) => entry.id !== suggestion.id));
-      renderSuggestions();
-    });
+    if (suggestion.reply) {
+      const reply = document.createElement("p");
+      reply.className = "suggestion-reply";
+      reply.textContent = `Reply: ${suggestion.reply}`;
+      content.appendChild(reply);
+    }
 
-    item.append(text, removeButton);
+    item.appendChild(content);
+
+    if (isAdmin) {
+      const replyForm = document.createElement("form");
+      replyForm.className = "suggestion-reply-form";
+      const replyInput = document.createElement("textarea");
+      replyInput.rows = 3;
+      replyInput.maxLength = 1000;
+      replyInput.placeholder = "Write a reply...";
+      replyInput.value = suggestion.reply || "";
+      replyInput.required = true;
+      const replyButton = document.createElement("button");
+      replyButton.type = "submit";
+      replyButton.className = "primary-button";
+      replyButton.textContent = suggestion.reply ? "Update Reply" : "Reply";
+      replyForm.append(replyInput, replyButton);
+      replyForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const reply = replyInput.value.trim();
+        if (!reply) return;
+        replyButton.disabled = true;
+        setSuggestionsStatus("Saving reply...");
+        try {
+          await suggestionsApiRequest("/suggestions/reply", { suggestionId: suggestion.id, reply });
+          await loadSuggestions();
+        } catch (error) {
+          setSuggestionsStatus(error.message);
+          replyButton.disabled = false;
+        }
+      });
+      item.appendChild(replyForm);
+    }
     list.appendChild(item);
   });
+}
+
+async function loadSuggestions() {
+  const form = document.getElementById("suggestions-form");
+  const authControls = document.getElementById("suggestions-google-auth");
+  const heading = document.getElementById("suggestions-list-heading");
+  if (!form || !authControls || !heading) return;
+
+  if (!sessionStorage.getItem(TEACHER_ACCESS_TOKEN_KEY)) {
+    form.hidden = true;
+    authControls.hidden = false;
+    heading.textContent = "Your suggestions";
+    renderSuggestions([], false);
+    setSuggestionsStatus("Sign in with Google to send and view your private suggestions.");
+    return;
+  }
+
+  setSuggestionsStatus("Loading suggestions...");
+  try {
+    const result = await suggestionsApiRequest("/suggestions/list");
+    const isAdmin = result.isAdmin === true;
+    form.hidden = false;
+    authControls.hidden = true;
+    heading.textContent = isAdmin ? "All suggestions" : "Your suggestions";
+    renderSuggestions(Array.isArray(result.suggestions) ? result.suggestions : [], isAdmin);
+    setSuggestionsStatus(isAdmin
+      ? "You can view and reply to every submitted suggestion."
+      : "Only you and the administrator can see your suggestions.");
+  } catch (error) {
+    form.hidden = true;
+    authControls.hidden = false;
+    renderSuggestions([], false);
+    setSuggestionsStatus(error.message);
+  }
 }
 
 function initializeSuggestions() {
   const form = document.getElementById("suggestions-form");
   const input = document.getElementById("suggestion-input");
+  const signInButton = document.getElementById("suggestions-google-sign-in");
 
-  renderSuggestions();
+  loadSuggestions();
+  signInButton?.addEventListener("click", () => beginGoogleAuthorization("suggestions"));
   if (!form || !input) {
     return;
   }
 
-  form.addEventListener("submit", (event) => {
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const text = input.value.trim();
     if (!text) {
       return;
     }
-
-    saveSuggestions([
-      ...getSuggestions(),
-      { id: `suggestion-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, text }
-    ]);
-    form.reset();
-    renderSuggestions();
+    const submitButton = form.querySelector("button[type='submit']");
+    if (submitButton) submitButton.disabled = true;
+    setSuggestionsStatus("Sending suggestion...");
+    try {
+      await suggestionsApiRequest("/suggestions/create", { text });
+      form.reset();
+      await loadSuggestions();
+    } catch (error) {
+      setSuggestionsStatus(error.message);
+    } finally {
+      if (submitButton) submitButton.disabled = false;
+    }
   });
 }
 
@@ -1144,6 +1244,10 @@ function handleGoogleTokenResponse(tokenResponse, purpose) {
   sessionStorage.setItem(TEACHER_ACCESS_TOKEN_KEY, tokenResponse.access_token);
   if (purpose === "teacher") {
     loadTeacherPermissions();
+    return;
+  }
+  if (purpose === "suggestions") {
+    loadSuggestions();
     return;
   }
 
@@ -2331,7 +2435,7 @@ function initializeSettingsNavigation() {
         renderTurnedInAssignments();
       }
       if (selectedPanel === "suggestions") {
-        renderSuggestions();
+        loadSuggestions();
       }
     });
   });

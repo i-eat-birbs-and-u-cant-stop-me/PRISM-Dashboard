@@ -851,13 +851,48 @@ body.dashboard-ready .auth-screen {
   font-size: 0.78rem;
 }
 
-.suggestion-item > span {
-  min-width: 0;
+.suggestion-item {
+  align-items: stretch;
+  flex-direction: column;
+}
+
+.suggestion-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   overflow-wrap: anywhere;
 }
 
-.suggestion-item .mini-delete {
-  flex: 0 0 auto;
+.suggestion-meta {
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.suggestion-reply {
+  margin: 2px 0 0;
+  color: var(--green);
+  line-height: 1.45;
+}
+
+.suggestion-reply-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.suggestion-reply-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  background: rgba(4, 10, 14, 0.9);
+  border: 1px solid rgba(79, 231, 255, 0.35);
+  color: var(--text);
+  padding: 9px 10px;
+  font: inherit;
+}
+
+.suggestion-reply-form .primary-button {
+  align-self: flex-end;
 }
 
 .mini-delete {

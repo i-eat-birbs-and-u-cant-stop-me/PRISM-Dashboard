@@ -24,6 +24,8 @@ http://localhost:8000/
 
 Homework tasks and due dates drive the priorities and upcoming-deadlines panels. Add or complete tasks in the task matrix to keep those panels current. Manage daily activities from Settings -> Schedule, and edit class notes directly in the Class Notes panel. These items are saved in the current browser's local storage.
 
+Suggestions in Settings are private, Google-authenticated feedback. Each signed-in account sees only its own submitted suggestions and any administrator replies. The Google account configured as `TEACHER_ADMIN_EMAIL` can see every suggestion and reply; suggestions are stored in the same Cloudflare D1 database as teacher permissions.
+
 Color themes and font choices are independent. Choose a typeface from Settings -> Themes. Settings -> Layout AI includes ready-made layouts and a theme generator. Groq creates the styling and image descriptions; Cloudflare Workers AI creates three illustrations for themes with a visual subject, repeated throughout the dashboard. Ask for animated graphics to add gentle floating, swaying or twinkling effects to the whole illustration; this does not generate animated GIFs or moving characters. Motion is disabled when the device requests reduced motion. Cat themes can add paw decorations to readable clock digits. Generated CSS and artwork are validated and saved only in that browser; they do not modify or publish the website source.
 
 AI color themes replace the dashboard's fixed cyberpunk surfaces with the generated palette, including cards, controls and settings. Select a theme preset or layout preset to remove the AI styling and artwork. Generated JPEG images and legacy vector illustrations are supported; arbitrary image URLs and code are not.
@@ -54,7 +56,7 @@ Teacher permissions use Google-verified account identity, Cloudflare D1 for pend
 6. Set `TEACHER_REQUEST_FROM` to a sender address on a domain verified in Resend: `npx --yes wrangler@4.151.3 secret put TEACHER_REQUEST_FROM`.
 7. Deploy the Worker with `npx --yes wrangler@4.151.3 deploy`, then publish the frontend changes to GitHub Pages.
 
-The administrator signs into P.R.I.S.M. using the same Google account configured as `TEACHER_ADMIN_EMAIL`, then opens Settings -> Teacher Controls to review requests. Approval grants the requesting Google account a teacher role. The current implementation does not yet link teacher accounts to student accounts or provide teacher editing tools.
+The administrator signs into P.R.I.S.M. using the same Google account configured as `TEACHER_ADMIN_EMAIL`, then opens Settings -> Teacher Controls to review requests or Settings -> Suggestions to read and reply to private feedback. Approval grants the requesting Google account a teacher role. The current implementation does not yet link teacher accounts to student accounts or provide teacher editing tools.
 
 ## Publishing to GitHub Pages
 

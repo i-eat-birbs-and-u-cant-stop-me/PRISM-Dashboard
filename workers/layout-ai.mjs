@@ -203,6 +203,115 @@ async function sendTeacherRequestEmail(env, user, requestCreatedAt) {
   return true;
 }
 
+function isAdministrator(user, env) {
+  const adminEmail = typeof env.TEACHER_ADMIN_EMAIL === "string"
+    ? env.TEACHER_ADMIN_EMAIL.trim().toLowerCase()
+    : "";
+  return Boolean(adminEmail && user.email === adminEmail);
+}
+
+async function handleSuggestionsApi(request, env, pathname, origin) {
+  if (!env.TEACHER_DB) {
+    return jsonResponse({ error: "The suggestions service is not configured yet." }, 503, origin);
+  }
+  if (request.method !== "POST") {
+    return jsonResponse({ error: "Not found." }, 404, origin);
+  }
+
+  let user;
+  try {
+    user = await authenticateGoogleUser(request);
+  } catch (error) {
+    console.error("Could not validate the Google user for suggestions.", error);
+    return jsonResponse({ error: "Could not verify your Google sign-in. Please sign in again." }, 502, origin);
+  }
+  if (!user) {
+    return jsonResponse({ error: "A valid Google sign-in with a verified email is required." }, 401, origin);
+  }
+
+  const isAdmin = isAdministrator(user, env);
+  if (pathname === "/suggestions/list") {
+    try {
+      const query = isAdmin
+        ? env.TEACHER_DB.prepare(`
+            SELECT id, submitter_email, submitter_name, suggestion_text, reply_text, created_at, replied_at
+            FROM suggestions ORDER BY created_at DESC
+          `)
+        : env.TEACHER_DB.prepare(`
+            SELECT id, suggestion_text, reply_text, created_at, replied_at
+            FROM suggestions WHERE submitter_sub = ? ORDER BY created_at DESC
+          `).bind(user.sub);
+      const result = await query.all();
+      const suggestions = (result.results || []).map((suggestion) => ({
+        id: suggestion.id,
+        text: suggestion.suggestion_text,
+        reply: suggestion.reply_text || "",
+        createdAt: suggestion.created_at,
+        repliedAt: suggestion.replied_at || null,
+        ...(isAdmin ? {
+          submitterEmail: suggestion.submitter_email,
+          submitterName: suggestion.submitter_name || ""
+        } : {})
+      }));
+      return jsonResponse({ isAdmin, suggestions }, 200, origin);
+    } catch (error) {
+      console.error("Could not load suggestions.", error);
+      return jsonResponse({ error: "Could not load suggestions." }, 500, origin);
+    }
+  }
+
+  let payload;
+  try {
+    payload = await request.json();
+  } catch (error) {
+    return jsonResponse({ error: "Send a JSON request body." }, 400, origin);
+  }
+
+  if (pathname === "/suggestions/create") {
+    const text = typeof payload?.text === "string" ? payload.text.trim() : "";
+    if (!text || text.length > 500 || /[\u0000-\u001f\u007f]/.test(text)) {
+      return jsonResponse({ error: "Suggestions must be 1–500 characters without control characters." }, 400, origin);
+    }
+    try {
+      const now = new Date().toISOString();
+      const id = crypto.randomUUID();
+      await env.TEACHER_DB.prepare(`
+        INSERT INTO suggestions (id, submitter_sub, submitter_email, submitter_name, suggestion_text, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `).bind(id, user.sub, user.email, user.name, text, now).run();
+      return jsonResponse({ id, createdAt: now }, 201, origin);
+    } catch (error) {
+      console.error("Could not save suggestion.", error);
+      return jsonResponse({ error: "Could not save your suggestion." }, 500, origin);
+    }
+  }
+
+  if (pathname === "/suggestions/reply") {
+    if (!isAdmin) {
+      return jsonResponse({ error: "Only the configured administrator can reply to suggestions." }, 403, origin);
+    }
+    const suggestionId = typeof payload?.suggestionId === "string" ? payload.suggestionId.trim() : "";
+    const reply = typeof payload?.reply === "string" ? payload.reply.trim() : "";
+    if (!/^[0-9a-f-]{36}$/i.test(suggestionId) || !reply || reply.length > 1000 || /[\u0000-\u001f\u007f]/.test(reply)) {
+      return jsonResponse({ error: "Provide a valid suggestion and a 1–1000 character reply." }, 400, origin);
+    }
+    try {
+      const result = await env.TEACHER_DB.prepare(
+        "UPDATE suggestions SET reply_text = ?, replied_at = ? WHERE id = ?"
+      ).bind(reply, new Date().toISOString(), suggestionId).run();
+      if (!result.meta?.changes) {
+        return jsonResponse({ error: "That suggestion no longer exists." }, 404, origin);
+      }
+      return jsonResponse({ status: "replied" }, 200, origin);
+    } catch (error) {
+      console.error("Could not save suggestion reply.", error);
+      return jsonResponse({ error: "Could not save the reply." }, 500, origin);
+    }
+  }
+
+  return jsonResponse({ error: "Not found." }, 404, origin);
+}
+
 async function handleTeacherApi(request, env, pathname, origin) {
   if (!env.TEACHER_DB) {
     return jsonResponse({ error: "Teacher permissions are not configured yet." }, 503, origin);
@@ -222,10 +331,7 @@ async function handleTeacherApi(request, env, pathname, origin) {
     return jsonResponse({ error: "A valid Google sign-in with a verified email is required." }, 401, origin);
   }
 
-  const adminEmail = typeof env.TEACHER_ADMIN_EMAIL === "string"
-    ? env.TEACHER_ADMIN_EMAIL.trim().toLowerCase()
-    : "";
-  const isAdmin = Boolean(adminEmail && user.email === adminEmail);
+  const isAdmin = isAdministrator(user, env);
 
   if (pathname === "/teacher/status") {
     try {
@@ -387,6 +493,10 @@ export default {
     const pathname = new URL(request.url).pathname;
     if (pathname.startsWith("/teacher/")) {
       return handleTeacherApi(request, env, pathname, origin);
+    }
+
+    if (pathname.startsWith("/suggestions/")) {
+      return handleSuggestionsApi(request, env, pathname, origin);
     }
 
     if (pathname === "/themes") {
