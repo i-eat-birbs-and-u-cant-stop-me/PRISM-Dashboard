@@ -1932,29 +1932,15 @@ function renderThemeArtwork(artwork) {
   delete document.body.dataset.pawNumbers;
   if (artwork) {
     if (artwork.images) {
-      const createDecoration = (index) => {
-        const image = document.createElement("img");
+      const image = document.createElement("img");
+      image.src = `data:image/jpeg;base64,${artwork.images[0]}`;
+      image.alt = "";
+      image.setAttribute("aria-hidden", "true");
+      if (artwork.animations?.[0] && artwork.animations[0] !== "none") {
         image.className = "theme-decoration";
-        image.src = `data:image/jpeg;base64,${artwork.images[index]}`;
-        if (artwork.animations?.[index] && artwork.animations[index] !== "none") {
-          image.dataset.animation = artwork.animations[index];
-        }
-        image.alt = "";
-        image.setAttribute("aria-hidden", "true");
-        return image;
-      };
-      container.appendChild(createDecoration(0));
-      document.querySelectorAll(".dashboard-grid .panel-label, .module-grid .panel-label").forEach((label, index) => {
-        label.classList.add("has-theme-decoration");
-        label.appendChild(createDecoration((index + 1) % artwork.images.length));
-      });
-      const strip = document.createElement("div");
-      strip.className = "theme-decoration theme-decoration-strip";
-      strip.setAttribute("aria-hidden", "true");
-      for (let index = 0; index < 9; index++) {
-        strip.appendChild(createDecoration(index % artwork.images.length));
+        image.dataset.animation = artwork.animations[0];
       }
-      document.querySelector(".system-header").after(strip);
+      container.appendChild(image);
     } else if (artwork.image) {
       const image = document.createElement("img");
       image.src = `data:image/jpeg;base64,${artwork.image}`;
@@ -2050,7 +2036,7 @@ async function generateAiLayoutCss(request) {
   const response = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ request, artworkFormat: "animated-images" })
+    body: JSON.stringify({ request, artworkFormat: "image" })
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
