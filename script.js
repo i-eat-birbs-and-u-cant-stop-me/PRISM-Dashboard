@@ -12,6 +12,7 @@ const AI_LAYOUT_ARTWORK_KEY = "prism.aiLayoutArtwork";
 const FONT_KEY = "prism.font";
 const QUICK_LINKS_KEY = "prism.quickLinks";
 const CLASSROOM_TOKEN_KEY = "prism.classroomToken";
+const BASIC_THEME_KEY = "prism.basicTheme";
 const CLOSED_ASSIGNMENTS_KEY = "prism.closedAssignments";
 const TURNED_IN_KEY = "prism.turnedInAssignments";
 const KEPT_ASSIGNMENTS_KEY = "prism.keptAssignments";
@@ -1640,7 +1641,87 @@ function applyDashboardLayout(layoutName) {
     button.setAttribute("aria-pressed", String(isActive));
   });
 
+  applyStoredBasicTheme();
   return nextLayout;
+}
+
+function updateBasicThemeSelection() {
+  const activeId = localStorage.getItem(BASIC_THEME_KEY);
+  document.querySelectorAll(".basic-theme").forEach((button) => {
+    const isActive = button.dataset.basicTheme === activeId;
+    button.classList.toggle("active", isActive);
+    button.setAttribute("aria-pressed", String(isActive));
+  });
+}
+
+// Basic themes are colors only, so they are layered over whichever preset layout is active.
+function applyStoredBasicTheme() {
+  const theme = window.PRISMBasicThemes?.find(localStorage.getItem(BASIC_THEME_KEY));
+  let style = document.getElementById("basic-theme-styles");
+  if (theme) {
+    if (!style) {
+      style = document.createElement("style");
+      style.id = "basic-theme-styles";
+      document.head.appendChild(style);
+    }
+    style.textContent = theme.css;
+    document.body.dataset.aiColors = "true";
+  } else {
+    style?.remove();
+  }
+  updateBasicThemeSelection();
+}
+
+function applyBasicTheme(themeId) {
+  const theme = window.PRISMBasicThemes?.find(themeId);
+  if (!theme) {
+    return null;
+  }
+
+  localStorage.setItem(BASIC_THEME_KEY, theme.id);
+  const layout = document.body.dataset.layout;
+  applyDashboardLayout(layout === "ai" ? "balanced" : layout);
+  return theme;
+}
+
+function clearBasicTheme() {
+  localStorage.removeItem(BASIC_THEME_KEY);
+  document.getElementById("basic-theme-styles")?.remove();
+  if (document.body.dataset.layout !== "ai") {
+    delete document.body.dataset.aiColors;
+  }
+  updateBasicThemeSelection();
+}
+
+function initializeBasicThemes() {
+  const list = document.getElementById("basic-themes-list");
+  const status = document.getElementById("basic-themes-status");
+  if (!list || !window.PRISMBasicThemes) {
+    return;
+  }
+
+  const buttons = document.createDocumentFragment();
+  window.PRISMBasicThemes.list.forEach((theme) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "basic-theme";
+    button.dataset.basicTheme = theme.id;
+
+    const swatch = document.createElement("span");
+    swatch.className = "basic-theme-swatch";
+    swatch.style.background = `linear-gradient(135deg, ${theme.colors["--bg-1"]} 50%, ${theme.colors["--green"]} 50%)`;
+    button.append(swatch, theme.name);
+
+    button.addEventListener("click", () => {
+      applyBasicTheme(theme.id);
+      if (status) {
+        status.textContent = `Applied “${theme.name}”.`;
+      }
+    });
+    buttons.appendChild(button);
+  });
+  list.replaceChildren(buttons);
+  updateBasicThemeSelection();
 }
 
 function renderThemeArtwork(artwork) {
@@ -1701,6 +1782,7 @@ function renderThemeArtwork(artwork) {
 function applyGeneratedLayoutCss(css, artwork = null) {
   const safeCss = window.PRISMThemeCss.sanitize(css);
   const safeArtwork = window.PRISMThemeCss.sanitizeArtwork(artwork);
+  clearBasicTheme();
   localStorage.setItem(AI_LAYOUT_CSS_KEY, safeCss);
   if (safeArtwork) {
     localStorage.setItem(AI_LAYOUT_ARTWORK_KEY, JSON.stringify(safeArtwork));
@@ -1921,6 +2003,8 @@ function initializeLayoutAssistant() {
   if (!form || !input || !status) {
     return;
   }
+
+  initializeBasicThemes();
 
   const storedLayout = localStorage.getItem(LAYOUT_KEY) || "balanced";
   if (storedLayout === "ai") {
@@ -2161,6 +2245,7 @@ function initializeSettingsNavigation() {
 
   document.querySelectorAll(".theme-option").forEach((button) => {
     button.addEventListener("click", () => {
+      clearBasicTheme();
       if (document.body.dataset.layout === "ai") {
         applyDashboardLayout("balanced");
       }

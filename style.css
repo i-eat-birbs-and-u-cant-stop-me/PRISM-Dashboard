@@ -594,6 +594,44 @@ body.dashboard-ready .auth-screen {
   box-shadow: 0 0 12px rgba(94, 242, 201, 0.1);
 }
 
+.basic-themes-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.basic-theme {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  border: 1px solid rgba(79, 231, 255, 0.2);
+  background: rgba(9, 16, 20, 0.9);
+  color: var(--text);
+  padding: 6px 8px;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font: inherit;
+  font-size: 0.62rem;
+  cursor: pointer;
+}
+
+.basic-theme.active {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.basic-theme-swatch {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 16px;
+  border: 1px solid rgba(128, 128, 128, 0.6);
+}
+
 .layout-assistant-form {
   display: flex;
   flex-direction: column;
@@ -1551,6 +1589,7 @@ body[data-ai-colors="true"] .saved-link-item,
 body[data-ai-colors="true"] .teacher-request-card,
 body[data-ai-colors="true"] .menu-item,
 body[data-ai-colors="true"] .layout-preset,
+body[data-ai-colors="true"] .basic-theme,
 body[data-ai-colors="true"] .theme-option {
   background: var(--panel-alt);
   border-color: var(--grid-line);

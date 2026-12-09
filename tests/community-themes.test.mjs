@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import worker from "../workers/layout-ai.mjs";
+import "../basic-themes.js";
 
 const origin = "https://i-eat-birbs-and-u-cant-stop-me.github.io";
 const css = "body[data-theme] { --bg-1: #332211; --text: #fff0dd; }\n.module-grid { gap: 12px; }";
@@ -257,4 +258,38 @@ test("theme variables override preset specificity and preserve safe visual styli
     "body[data-theme] { --bg-1: #f5e9d3; --text: #4b2e2e; }\nbody { font-size: 16px; }\n.panel { border-radius: 20px; text-transform: none; }");
   assert.throws(() => globalThis.PRISMThemeCss.sanitize(".panel { border-radius: 900px; }"));
   assert.throws(() => globalThis.PRISMThemeCss.sanitize("body { --bg-1: url(https://example.com); }"));
+});
+
+test("basic themes are 100 unique palettes that pass the sanitizer and stay readable", () => {
+  const { list } = globalThis.PRISMBasicThemes;
+  assert.equal(list.length, 100);
+  assert.equal(new Set(list.map((theme) => theme.id)).size, 100);
+
+  const toRgb = (value) => value.startsWith("#")
+    ? [1, 3, 5].map((index) => parseInt(value.slice(index, index + 2), 16))
+    : value.match(/\d+/g).slice(0, 3).map(Number);
+  const luminance = (value) => {
+    const [r, g, b] = toRgb(value).map((channel) => {
+      const c = channel / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (first, second) => {
+    const [lighter, darker] = [luminance(first), luminance(second)].sort((a, b) => b - a);
+    return (lighter + 0.05) / (darker + 0.05);
+  };
+
+  for (const theme of list) {
+    const sanitized = globalThis.PRISMThemeCss.sanitize(theme.css);
+    assert.equal(Object.keys(theme.colors).length, 13);
+    for (const property of Object.keys(theme.colors)) {
+      assert.ok(sanitized.includes(`${property}: ${theme.colors[property]}`), `${theme.id} lost ${property}`);
+    }
+    const { "--panel": panel } = theme.colors;
+    assert.ok(contrast(theme.colors["--text"], panel) >= 7, `${theme.id} text contrast`);
+    for (const property of ["--muted", "--green", "--cyan", "--pink", "--warning"]) {
+      assert.ok(contrast(theme.colors[property], panel) >= 4.5, `${theme.id} ${property} contrast`);
+    }
+  }
 });

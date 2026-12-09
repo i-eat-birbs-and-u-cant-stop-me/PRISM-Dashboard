@@ -28,6 +28,8 @@ Color themes and font choices are independent. Choose a typeface from Settings -
 
 AI color themes replace the dashboard's fixed cyberpunk surfaces with the generated palette, including cards, controls and settings. Select a theme preset or layout preset to remove the AI styling and artwork. Generated JPEG images and legacy vector illustrations are supported; arbitrary image URLs and code are not.
 
+Settings -> Layout AI also has 100 basic color themes (50 hues, each in dark and light) defined in `basic-themes.js`. They apply instantly without AI, are colors only, and are layered over the selected layout preset. Selecting a theme preset in Settings -> Themes, or generating or applying an AI or community theme, replaces the basic theme.
+
 After generating or applying a custom theme, users can give it a public name and share its styling and artwork from Settings -> Layout AI. Shared themes are stored in Cloudflare KV and the gallery shows the 100 most recently shared themes. Do not include personal information in public names. Published names and styles are not moderated; the administrator should monitor the gallery. Cloudflare KV is eventually consistent, so a newly shared theme may take time to appear for everyone.
 
 Settings -> Teacher Controls lets a Google-authenticated user request teacher access. The configured administrator receives an email and can approve or deny requests in that panel. Approval creates a server-side teacher role; student linking and teacher dashboard editing tools are not implemented yet.
