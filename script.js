@@ -16,6 +16,7 @@ const BASIC_THEME_KEY = "prism.basicTheme";
 const CLOSED_ASSIGNMENTS_KEY = "prism.closedAssignments";
 const TURNED_IN_KEY = "prism.turnedInAssignments";
 const KEPT_ASSIGNMENTS_KEY = "prism.keptAssignments";
+const SUGGESTIONS_KEY = "prism.suggestions";
 const TEACHER_API_BASE_URL = window.__PRISM_TEACHER_API_BASE_URL__ || "";
 const TEACHER_ACCESS_TOKEN_KEY = "prism.teacherAccessToken";
 const GOOGLE_CLIENT_ID = window.__PRISM_GOOGLE_CLIENT_ID__ || "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com";
@@ -460,6 +461,86 @@ function initializeSchedule() {
     saveSchedule(schedule);
     renderSchedule();
     form.reset();
+  });
+}
+
+function getSuggestions() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(SUGGESTIONS_KEY) || "[]");
+    return Array.isArray(parsed)
+      ? parsed.filter((suggestion) => suggestion && suggestion.id && typeof suggestion.text === "string")
+      : [];
+  } catch (error) {
+    console.warn("Could not parse saved suggestions.", error);
+    return [];
+  }
+}
+
+function saveSuggestions(suggestions) {
+  localStorage.setItem(SUGGESTIONS_KEY, JSON.stringify(suggestions));
+}
+
+function renderSuggestions() {
+  const list = document.getElementById("suggestions-list");
+  if (!list) {
+    return;
+  }
+
+  const suggestions = getSuggestions();
+  list.replaceChildren();
+
+  if (!suggestions.length) {
+    const empty = document.createElement("li");
+    empty.className = "empty-widget-message";
+    empty.textContent = "No suggestions saved yet.";
+    list.appendChild(empty);
+    return;
+  }
+
+  suggestions.forEach((suggestion) => {
+    const item = document.createElement("li");
+    item.className = "saved-link-item suggestion-item";
+
+    const text = document.createElement("span");
+    text.textContent = suggestion.text;
+
+    const removeButton = document.createElement("button");
+    removeButton.type = "button";
+    removeButton.className = "mini-delete";
+    removeButton.textContent = "Remove";
+    removeButton.setAttribute("aria-label", "Remove suggestion");
+    removeButton.addEventListener("click", () => {
+      saveSuggestions(getSuggestions().filter((entry) => entry.id !== suggestion.id));
+      renderSuggestions();
+    });
+
+    item.append(text, removeButton);
+    list.appendChild(item);
+  });
+}
+
+function initializeSuggestions() {
+  const form = document.getElementById("suggestions-form");
+  const input = document.getElementById("suggestion-input");
+
+  renderSuggestions();
+  if (!form || !input) {
+    return;
+  }
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (!text) {
+      return;
+    }
+
+    saveSuggestions([
+      ...getSuggestions(),
+      { id: `suggestion-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, text }
+    ]);
+    form.reset();
+    renderSuggestions();
   });
 }
 
@@ -2249,6 +2330,9 @@ function initializeSettingsNavigation() {
       if (selectedPanel === "turned-in") {
         renderTurnedInAssignments();
       }
+      if (selectedPanel === "suggestions") {
+        renderSuggestions();
+      }
     });
   });
 
@@ -2542,6 +2626,7 @@ function initializeDashboard() {
   renderTodos();
   initializeNotes();
   initializeSchedule();
+  initializeSuggestions();
   initializeQuickLinks();
   initializeClassroomSync();
   initializeBulkDelete();

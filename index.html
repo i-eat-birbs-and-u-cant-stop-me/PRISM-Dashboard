@@ -111,6 +111,7 @@
           <button type="button" class="menu-item active" data-panel="profile">Profile</button>
           <button type="button" class="menu-item" data-panel="schedule">Schedule</button>
           <button type="button" class="menu-item" data-panel="links">Links</button>
+          <button type="button" class="menu-item" data-panel="suggestions">Suggestions</button>
           <button type="button" class="menu-item" data-panel="turned-in">Turned In</button>
           <button type="button" class="menu-item" data-panel="closed-assignments">Closed</button>
           <button type="button" class="menu-item" data-panel="themes">Themes</button>
@@ -214,6 +215,27 @@
           <div class="settings-panel-block">
             <h3>Saved links</h3>
             <ul id="saved-links-list" class="saved-links-list" aria-live="polite"></ul>
+          </div>
+        </div>
+
+        <div id="suggestions-panel" class="settings-panel" data-panel="suggestions" aria-label="Suggestions panel">
+          <div class="settings-panel-block">
+            <h3>Share a suggestion</h3>
+            <p class="integration-status">Save an idea, improvement, or feature request for P.R.I.S.M. Suggestions stay on this device.</p>
+            <form id="suggestions-form" class="settings-form">
+              <label for="suggestion-input">
+                Your suggestion
+                <textarea id="suggestion-input" maxlength="500" rows="4" placeholder="What would make P.R.I.S.M. more helpful?" required></textarea>
+              </label>
+              <div class="settings-actions">
+                <button type="submit" class="primary-button">Add Suggestion</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="settings-panel-block">
+            <h3>Saved suggestions</h3>
+            <ul id="suggestions-list" class="saved-links-list" aria-live="polite"></ul>
           </div>
         </div>
 

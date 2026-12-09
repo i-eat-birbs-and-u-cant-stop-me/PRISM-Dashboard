@@ -851,6 +851,15 @@ body.dashboard-ready .auth-screen {
   font-size: 0.78rem;
 }
 
+.suggestion-item > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.suggestion-item .mini-delete {
+  flex: 0 0 auto;
+}
+
 .mini-delete {
   border: 1px solid rgba(255, 94, 168, 0.45);
   background: transparent;
