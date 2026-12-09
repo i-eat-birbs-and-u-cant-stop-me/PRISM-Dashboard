@@ -1722,6 +1722,21 @@ function initializeBasicThemes() {
   });
   list.replaceChildren(buttons);
   updateBasicThemeSelection();
+
+  const search = document.getElementById("basic-themes-search");
+  const empty = document.getElementById("basic-themes-empty");
+  search?.addEventListener("input", () => {
+    const query = search.value.trim().toLowerCase();
+    let visible = 0;
+    list.querySelectorAll(".basic-theme").forEach((button) => {
+      const matches = button.textContent.toLowerCase().includes(query);
+      button.hidden = !matches;
+      visible += matches ? 1 : 0;
+    });
+    if (empty) {
+      empty.hidden = visible > 0;
+    }
+  });
 }
 
 function renderThemeArtwork(artwork) {

@@ -8,7 +8,7 @@
       name="description"
       content="Personal Routine Interface for Student Management"
     />
-    <link rel="stylesheet" href="style.css?v=20261208-themes" />
+    <link rel="stylesheet" href="style.css?v=20261208-search" />
     <script>
       window.__PRISM_GOOGLE_CLIENT_ID__ = "170006870019-ckb9b2mvfaqhcvchdj64gd251s02k3bt.apps.googleusercontent.com";
       window.__PRISM_GOOGLE_AUTH_ENABLED__ = true;
@@ -300,7 +300,9 @@
             <p class="layout-assistant-description">
               100 plain color themes in dark and light. They keep your chosen layout. Pick a preset in the Themes tab to return to the original colors.
             </p>
+            <input id="basic-themes-search" class="basic-themes-search" type="search" placeholder="Search themes..." aria-label="Search basic themes" autocomplete="off" />
             <div id="basic-themes-list" class="basic-themes-list" role="group" aria-label="Basic themes"></div>
+            <p id="basic-themes-empty" class="layout-assistant-status" hidden>No themes match your search.</p>
             <p id="basic-themes-status" class="layout-assistant-status" role="status" aria-live="polite"></p>
           </div>
           <div class="settings-panel-block">
@@ -477,6 +479,6 @@
       </section>
     </div>
 
-    <script src="script.js?v=20261208-themes"></script>
+    <script src="script.js?v=20261208-search"></script>
   </body>
 </html>

@@ -594,6 +594,21 @@ body.dashboard-ready .auth-screen {
   box-shadow: 0 0 12px rgba(94, 242, 201, 0.1);
 }
 
+.basic-themes-search {
+  width: 100%;
+  margin-bottom: 8px;
+  background: rgba(4, 10, 14, 0.9);
+  border: 1px solid rgba(79, 231, 255, 0.35);
+  color: var(--text);
+  padding: 8px 10px;
+  font: inherit;
+}
+
+.basic-themes-search:focus {
+  outline: none;
+  border-color: var(--green);
+}
+
 .basic-themes-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -623,6 +638,10 @@ body.dashboard-ready .auth-screen {
 .basic-theme.active {
   border-color: var(--green);
   color: var(--green);
+}
+
+.basic-theme[hidden] {
+  display: none;
 }
 
 .basic-theme-swatch {
